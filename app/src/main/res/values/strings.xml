@@ -486,19 +486,19 @@ The scan only reads. It never deletes files and never runs pm clear.</string>
 
     <!-- Bootloader unlock (advanced), version 4.2 -->
     <string name="settings_bootloader_title">Bootloader unlock (advanced)</string>
-    <string name="settings_bootloader_help">Advanced. Step 1: read and save a verified backup of lk_a and lk_b. Step 2: patch guide for the web tool and a check of the patched file. Step 3: write only the two exact patched files to lk_a and lk_b, or restore the originals. ZeroWipe does not flash and does not reboot into fastboot.</string>
+    <string name="settings_bootloader_help">Advanced. Step 1: read and save a verified backup of lk_a and lk_b. Step 2: patch guide for the web tool and a check of the patched file. Step 3 in 4.6 is test only: it patches the verified backups on the phone, saves four files, and never writes lk_a or lk_b. ZeroWipe does not flash and does not reboot into fastboot.</string>
     <string name="settings_bootloader_open">Open bootloader unlock</string>
     <string name="bootloader_warning_title">Before you open Bootloader unlock</string>
     <string name="bootloader_warning_heading">Bootloader unlock (advanced)</string>
-    <string name="bootloader_warning_text">Bootloader unlock (advanced) is for experienced users only.\n\nStep 1 reads and saves two bootloader files, lk_a and lk_b. Step 2 shows how to change a copy with the web tool and checks the result. Step 3 writes lk_a and lk_b only after the two exact patched files match their recorded SHA-256 values, and offers a restore of the originals. No auto-flash.\n\nRisk: a bad bootloader write can stop the phone from booting and cannot be repaired at home.\n\nThis version uses the built-in temporary root on the POCO X6 Pro 5G (2311DRK48G) with kernel 6.1.138-android14-11-g6ab8c9a86a33-ab14396278. Steps 2 and 3 stay locked until a backup exists and its fingerprints (SHA-256) verify. The app does not flash and does not reboot into fastboot.\n\nIf the temporary-root run fails, reboot the phone at once.</string>
+    <string name="bootloader_warning_text">Bootloader unlock (advanced) is for experienced users only.\n\nStep 1 reads and saves two bootloader files, lk_a and lk_b. Step 2 shows how to change a copy with the web tool and checks the result. Step 3 in this 4.6 build is test only: it patches the two verified backups on the phone, saves four files and a log, and never writes lk_a or lk_b. Writing is turned off until the patched files are checked. No auto-flash.\n\nRisk: a bad bootloader write can stop the phone from booting and cannot be repaired at home.\n\nThis version uses the built-in temporary root on the POCO X6 Pro 5G (2311DRK48G) with kernel 6.1.138-android14-11-g6ab8c9a86a33-ab14396278 for Step 1 only. Step 3 does not ask for root. Steps 2 and 3 stay locked until a backup exists and its fingerprints (SHA-256) verify. The app does not flash and does not reboot into fastboot.\n\nIf the temporary-root run fails, reboot the phone at once.</string>
     <string name="bootloader_confirm_label">Type UNLOCK to continue</string>
     <string name="bootloader_confirm_word">UNLOCK</string>
     <string name="bootloader_confirm_hint">The Continue button turns on only when the word is UNLOCK (capital letters).</string>
     <string name="bootloader_confirm_ok">Word accepted.</string>
     <string name="bootloader_confirm_continue">Continue</string>
     <string name="bootloader_title">Bootloader unlock (advanced)</string>
-    <string name="bootloader_intro">Step 1: a device check and a verified backup of lk_a and lk_b. Step 2: patch guide for the web tool and a patched-file check. Step 3: write the two exact patched files to lk_a and lk_b, or restore the originals. The bootloader is the small program that starts the phone. ZeroWipe does not flash and does not reboot into fastboot.</string>
-    <string name="bootloader_risk">Risk: a bad bootloader write can stop the phone from booting and cannot be repaired at home. Step 3 writes lk_a and lk_b only after both patched files match the exact SHA-256 values. It never flashes and never reboots into fastboot.</string>
+    <string name="bootloader_intro">Step 1: a device check and a verified backup of lk_a and lk_b. Step 2: patch guide for the web tool and a patched-file check. Step 3 in this 4.6 build is test only: it patches the verified backups, saves the four files and a log, and never writes lk_a or lk_b. The bootloader is the small program that starts the phone. ZeroWipe does not flash and does not reboot into fastboot.</string>
+    <string name="bootloader_risk">Risk: a bad bootloader write can stop the phone from booting and cannot be repaired at home. In this 4.6 build writing is turned off: Step 3 only tests the patch and saves files. It never writes lk_a or lk_b, never flashes and never reboots into fastboot.</string>
     <string name="bootloader_device_title">This phone</string>
     <string name="bootloader_model_label">Model</string>
     <string name="bootloader_kernel_label">Kernel</string>
@@ -562,27 +562,36 @@ The scan only reads. It never deletes files and never runs pm clear.</string>
     <string name="bootloader_patch_ready_size">Ready file: %1$s (%2$d bytes), padded with zeros.</string>
     <string name="bootloader_patch_read_failed">ZeroWipe could not read the picked file. Nothing was written.</string>
 
-    <!-- Step 3: Write the patched bootloader -->
-    <string name="bootloader_write_title">Step 3: Write the patched bootloader</string>
-    <string name="bootloader_write_warning">This writes the bootloader partitions lk_a and lk_b. A wrong write can stop the phone from booting and cannot be repaired at home.</string>
-    <string name="bootloader_write_info">Step 3 patches the two verified backups in files/bootloader/ on the phone with lk-unlock override mode and the app\'s public key. It does not use ready-made patched files. Each result must be 16,777,216 bytes and match its recorded SHA-256. Step 3 is a separate verified path and does not need Step 2.</string>
-    <string name="bootloader_write_key_note">Patched on the phone with lk-unlock v2.0 (override mode). Public key fingerprint (SHA-256 of the public key): %1$s</string>
-    <string name="bootloader_write_patched_a_title">Patched result for lk_a (lk_a-patched.img)</string>
-    <string name="bootloader_write_patched_b_title">Patched result for lk_b (lk_b-patched.img)</string>
-    <string name="bootloader_write_expected_sha">Expected SHA-256: %1$s</string>
-    <string name="bootloader_write_patch_button">Patch verified backups on phone</string>
-    <string name="bootloader_write_patch_note">Reads only the verified backups in files/bootloader/ and saves the patched results in files/patched45/. The backups are never changed. The custom hex patch list is empty for these verified backups.</string>
-    <string name="bootloader_write_patch_waiting">Not patched yet. Tap Patch verified backups on phone.</string>
-    <string name="bootloader_write_patch_result">Patched on phone: %1$s (%2$d bytes)</string>
+    <!-- Step 3 (4.6): Test patch on the phone, no partition write -->
+    <string name="bootloader_write_title">Step 3: Test patch on the phone (test only)</string>
+    <string name="bootloader_write_warning">Test only. This build does not write lk_a or lk_b and does not touch any bootloader partition. A wrong bootloader write can stop the phone from booting and cannot be repaired at home, so writing is turned off until the patched files are checked.</string>
+    <string name="bootloader_write_info">Step 3 reads only the two verified backups in files/bootloader/, patches them on the phone with lk-unlock v2.0 override mode (empty custom hex patch list), and saves four files in Android/data/com.tripartitus.zerowipe/files/bootloader-test/. Each file must be 16,777,216 bytes. It does not ask for root. The original backups are never changed and nothing is saved in Downloads.</string>
+    <string name="bootloader_write_key_note">Patched on the phone with lk-unlock v2.0 cert2 override mode (empty custom hex patch list).</string>
+    <string name="bootloader_write_patch_button">Test patch on the phone</string>
+    <string name="bootloader_write_patch_note">Reads only the verified backups in files/bootloader/. No root, no partition write, and nothing is saved in Downloads.</string>
+    <string name="bootloader_write_patch_waiting">Not tested yet. Tap Test patch on the phone.</string>
+    <string name="bootloader_write_patch_result">Patched result: %1$s (%2$d bytes)</string>
     <string name="bootloader_write_patch_result_sha">Patch result SHA-256: %1$s</string>
     <string name="bootloader_write_patch_bad">Patch refused: %1$s</string>
-    <string name="bootloader_write_patching">Patching both verified backups on the phone…</string>
+    <string name="bootloader_write_patching">Testing the patch on the phone. Saving the four files…</string>
+    <string name="bootloader_test_folder_title">Test folder</string>
+    <string name="bootloader_test_folder_path">Android/data/com.tripartitus.zerowipe/files/bootloader-test/</string>
+    <string name="bootloader_test_folder_note">This folder can be reached with a file manager or a PC cable. The log is saved next to the four files.</string>
+    <string name="bootloader_test_ok">self-check OK</string>
+    <string name="bootloader_test_failed">self-check FAILED</string>
+    <string name="bootloader_test_failed_share">self-check FAILED. You can still use Share files so the files can be checked.</string>
+    <string name="bootloader_test_copy_button">Copy summary</string>
+    <string name="bootloader_test_share_button">Share files</string>
+    <string name="bootloader_test_share_note">Share files sends the four images and the log to another app so you can send them out. Nothing is copied to Downloads.</string>
+    <string name="bootloader_test_copied">Summary copied.</string>
+    <string name="bootloader_test_no_share">No test files to share yet. Tap Test patch on the phone first.</string>
+    <string name="bootloader_test_share_failed">Could not open the share sheet: %1$s</string>
     <string name="bootloader_write_button">Write patched bootloader</string>
-    <string name="bootloader_write_button_note">Both patched results must match their recorded SHA-256 before this button turns on.</string>
+    <string name="bootloader_write_button_note">Writing is turned off in this build until the patched file is checked. This build is test only.</string>
     <string name="bootloader_write_restore_button">Restore original bootloader from backup</string>
-    <string name="bootloader_write_restore_note">Restore writes the two original backup files back to lk_a and lk_b and checks their hashes. The files in files/bootloader/ are only copied and are never changed.</string>
+    <string name="bootloader_write_restore_note">Restore is also turned off in this test-only build. Nothing is written to lk_a or lk_b.</string>
     <string name="bootloader_write_backup_untouched">The original backups in files/bootloader/ stay untouched.</string>
-    <string name="bootloader_write_no_flash">ZeroWipe does not flash and does not reboot into fastboot. The last fastboot unlock step runs from a computer or a second phone with OTG.</string>
+    <string name="bootloader_write_no_flash">ZeroWipe does not flash and does not reboot into fastboot. No bootloader partition is written in this build.</string>
     <string name="bootloader_write_dialog_title_write">Write the patched bootloader?</string>
     <string name="bootloader_write_dialog_title_restore">Restore the original bootloader?</string>
     <string name="bootloader_write_dialog_write_warning">This writes lk_a and lk_b with the two patched files. A wrong write can stop the phone from booting and cannot be repaired at home. Do not close the app or turn off the phone while it runs.</string>

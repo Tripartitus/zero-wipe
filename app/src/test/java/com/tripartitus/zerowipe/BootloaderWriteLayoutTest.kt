@@ -5,13 +5,9 @@ import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
 import androidx.test.core.app.ApplicationProvider
-import com.tripartitus.zerowipe.root.Bootloader45
-import com.tripartitus.zerowipe.root.WriteOperation
+import com.tripartitus.zerowipe.root.BootloaderTest46
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -30,7 +26,7 @@ class BootloaderWriteLayoutTest {
     private fun themed(): Context = ContextThemeWrapper(context(), R.style.Theme_ZeroWipe)
 
     @Test
-    fun stepThreeCardIsHiddenUntilBackupAndHasBothPickButtonsAndRestore() {
+    fun stepThreeIsTestOnlyAndWriteAndRestoreAreHardLocked() {
         val root = LayoutInflater.from(themed()).inflate(R.layout.activity_bootloader, null)
         val card = root.findViewById<View>(R.id.bootloaderWriteCard)
         assertNotNull(card)
@@ -39,112 +35,75 @@ class BootloaderWriteLayoutTest {
         val patch = root.findViewById<Button>(R.id.bootloaderWritePatchButton)
         val write = root.findViewById<Button>(R.id.bootloaderWriteButton)
         val restore = root.findViewById<Button>(R.id.bootloaderRestoreButton)
-        assertEquals("Patch verified backups on phone", patch.text.toString())
+        val copy = root.findViewById<Button>(R.id.bootloaderTestCopyButton)
+        val share = root.findViewById<Button>(R.id.bootloaderTestShareButton)
+        assertEquals("Test patch on the phone", patch.text.toString())
         assertEquals("Write patched bootloader", write.text.toString())
         assertEquals("Restore original bootloader from backup", restore.text.toString())
+        assertEquals("Copy summary", copy.text.toString())
+        assertEquals("Share files", share.text.toString())
         assertFalse(patch.isEnabled)
         assertFalse(write.isEnabled)
         assertFalse(restore.isEnabled)
+        assertFalse(copy.isEnabled)
+        assertFalse(share.isEnabled)
         assertNotNull(root.findViewById<TextView>(R.id.bootloaderWritePatchStatus))
 
         val warning = root.findViewById<TextView>(R.id.bootloaderWriteWarning).text.toString()
-        assertTrue(warning.contains("writes the bootloader"))
-        assertTrue(warning.contains("wrong write can stop the phone from booting"))
+        assertTrue(warning.contains("Test only"))
+        assertTrue(warning.contains("does not write lk_a or lk_b"))
+        assertTrue(warning.contains("wrong bootloader write can stop the phone from booting"))
         assertTrue(warning.contains("cannot be repaired at home"))
+        assertTrue(warning.contains("writing is turned off"))
 
         val info = root.findViewById<TextView>(R.id.bootloaderWriteInfo).text.toString()
         assertTrue(info.contains("files/bootloader/"))
         assertTrue(info.contains("16,777,216"))
-        assertTrue(info.contains("separate verified path"))
-        assertTrue(info.contains("does not use ready-made patched files"))
-        val titleA = root.findViewById<TextView>(R.id.bootloaderWritePatchedTitleA).text.toString()
-        val titleB = root.findViewById<TextView>(R.id.bootloaderWritePatchedTitleB).text.toString()
-        assertTrue(titleA.contains("lk_a-patched.img"))
-        assertTrue(titleB.contains("lk_b-patched.img"))
+        assertTrue(info.contains("does not ask for root"))
+        assertTrue(info.contains("Android/data/com.tripartitus.zerowipe/files/bootloader-test/"))
+        assertTrue(info.contains("nothing is saved in Downloads"))
 
-        assertNotNull(root.findViewById<TextView>(R.id.bootloaderWriteExpectedA))
-        assertNotNull(root.findViewById<TextView>(R.id.bootloaderWriteExpectedB))
+        val folder = root.findViewById<TextView>(R.id.bootloaderTestFolderPath).text.toString()
+        assertEquals("Android/data/com.tripartitus.zerowipe/files/bootloader-test/", folder)
+        val lockNote = root.findViewById<TextView>(R.id.bootloaderWriteButtonNote).text.toString()
+        assertTrue(lockNote.contains(BootloaderTest46.WRITE_LOCK_NOTE))
+        val restoreNote = root.findViewById<TextView>(R.id.bootloaderWriteRestoreNote).text.toString()
+        assertTrue(restoreNote.contains("turned off"))
+        val shareNote = root.findViewById<TextView>(R.id.bootloaderTestShareNote).text.toString()
+        assertTrue(shareNote.contains("Nothing is copied to Downloads"))
+    }
+
+    @Test
+    fun testOnlyCopyAndFolderStringsMatchTheContract() {
+        val res = context().resources
+        assertEquals("Test patch on the phone", res.getString(R.string.bootloader_write_patch_button))
         assertEquals(
-            "Expected SHA-256: ${Bootloader45.SHA_A}",
-            context().getString(R.string.bootloader_write_expected_sha, Bootloader45.SHA_A),
+            "Write patched bootloader",
+            res.getString(R.string.bootloader_write_button),
+        )
+        assertTrue(
+            res.getString(R.string.bootloader_write_button_note)
+                .contains("Writing is turned off in this build until the patched file is checked"),
+        )
+        assertTrue(
+            res.getString(R.string.bootloader_write_restore_note).contains("turned off"),
         )
         assertEquals(
-            "Expected SHA-256: ${Bootloader45.SHA_B}",
-            context().getString(R.string.bootloader_write_expected_sha, Bootloader45.SHA_B),
+            "Android/data/com.tripartitus.zerowipe/files/bootloader-test/",
+            res.getString(R.string.bootloader_test_folder_path),
         )
-        val noFlash = root.findViewById<TextView>(R.id.bootloaderWriteNoFlash).text.toString()
+        assertEquals("Copy summary", res.getString(R.string.bootloader_test_copy_button))
+        assertEquals("Share files", res.getString(R.string.bootloader_test_share_button))
+        assertTrue(res.getString(R.string.bootloader_test_ok).contains("self-check OK"))
+        assertTrue(res.getString(R.string.bootloader_test_failed).contains("self-check FAILED"))
+        assertTrue(res.getString(R.string.bootloader_test_failed_share).contains("self-check FAILED"))
+        assertTrue(
+            res.getString(R.string.bootloader_test_share_note).contains("Nothing is copied to Downloads"),
+        )
+        val noFlash = res.getString(R.string.bootloader_write_no_flash)
         assertTrue(noFlash.contains("does not flash"))
         assertTrue(noFlash.contains("does not reboot into fastboot"))
-    }
-
-    @Test
-    fun writeConfirmDialogNeedsTheCheckBoxAndExactWordBeforeTheButtonTurnsOn() {
-        val dialog = BootloaderWriteConfirmDialog(themed(), WriteOperation.WRITE) {}
-        dialog.create()
-        val view = dialog.view
-        val warning = view.findViewById<TextView>(R.id.bootloaderWriteConfirmWarning)
-        val check = view.findViewById<CheckBox>(R.id.bootloaderWriteConfirmCheck)
-        val word = view.findViewById<EditText>(R.id.bootloaderWriteConfirmWord)
-        val go = view.findViewById<Button>(R.id.bootloaderWriteConfirmGo)
-        val cancel = view.findViewById<Button>(R.id.bootloaderWriteConfirmCancel)
-
-        assertTrue(warning.text.toString().contains("writes lk_a and lk_b"))
-        assertTrue(warning.text.toString().contains("wrong write can stop the phone from booting"))
-        assertEquals("Cancel", cancel.text.toString())
-        assertEquals("Write bootloader", go.text.toString())
-        assertFalse(go.isEnabled)
-
-        word.setText("WRITE")
-        assertFalse("unchecked box must keep the button off", go.isEnabled)
-        check.performClick() // unchecked -> checked, runs the listener
-        assertTrue(check.isChecked)
-        assertTrue(go.isEnabled)
-        check.performClick() // checked -> unchecked
-        assertFalse(check.isChecked)
-        assertFalse(go.isEnabled)
-        check.performClick() // unchecked -> checked again
-        assertTrue(go.isEnabled)
-
-        word.setText("write")
-        assertFalse(go.isEnabled)
-        word.setText("WRITE")
-        assertTrue(go.isEnabled)
-        word.setText("WRITE ")
-        assertTrue(go.isEnabled)
-        word.setText("WRITE!")
-        assertFalse(go.isEnabled)
-    }
-
-    @Test
-    fun restoreConfirmDialogUsesRestoreWordAndWarning() {
-        val dialog = BootloaderWriteConfirmDialog(themed(), WriteOperation.RESTORE) {}
-        dialog.create()
-        val view = dialog.view
-        val warning = view.findViewById<TextView>(R.id.bootloaderWriteConfirmWarning)
-        val check = view.findViewById<CheckBox>(R.id.bootloaderWriteConfirmCheck)
-        val word = view.findViewById<EditText>(R.id.bootloaderWriteConfirmWord)
-        val go = view.findViewById<Button>(R.id.bootloaderWriteConfirmGo)
-
-        assertTrue(warning.text.toString().contains("original backup files"))
-        assertEquals("Restore bootloader", go.text.toString())
-        check.isChecked = true
-        word.setText("WRITE")
-        assertFalse(go.isEnabled)
-        word.setText("RESTORE")
-        assertTrue(go.isEnabled)
-        check.isChecked = false
-        // Trigger the checkbox listener with a click (checked -> unchecked already set);
-        // call the public dialog flow via a fresh instance to avoid relying on click state.
-        val fresh = BootloaderWriteConfirmDialog(themed(), WriteOperation.RESTORE) {}
-        fresh.create()
-        val freshCheck = fresh.view.findViewById<CheckBox>(R.id.bootloaderWriteConfirmCheck)
-        val freshWord = fresh.view.findViewById<EditText>(R.id.bootloaderWriteConfirmWord)
-        val freshGo = fresh.view.findViewById<Button>(R.id.bootloaderWriteConfirmGo)
-        freshCheck.isChecked = true
-        freshWord.setText("RESTORE")
-        assertTrue(freshGo.isEnabled)
-        freshCheck.performClick()
-        assertFalse(freshGo.isEnabled)
+        assertTrue(noFlash.contains("No bootloader partition is written"))
     }
 
     @Test

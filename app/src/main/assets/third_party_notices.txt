@@ -7,7 +7,7 @@ Licensed under the GNU Affero General Public License, version 3 or later
 Source: https://github.com/Tripartitus/zero-wipe
 Credit: Cabelotus.
 
-ZeroWipe 4.5 on-phone bootloader patch code is ported from:
+ZeroWipe 4.5/4.6 on-phone bootloader patch code is ported from:
 lk-unlock v2.0
 https://github.com/georgiynesterov/lk-unlock
 Licensed under the GNU Affero General Public License v3 (AGPL-3.0).

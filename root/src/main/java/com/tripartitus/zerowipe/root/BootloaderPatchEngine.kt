@@ -193,6 +193,44 @@ object BootloaderPatchEngine {
         sourceBytes: ByteArray,
         customPatches: List<HexPatch> = emptyList(),
     ): BootloaderPatchResult {
+        verifiedSourceRefusal(partition, sourceBytes)?.let { return it }
+        val result = patchImage(partition, sourceBytes, customPatches)
+        if (result is BootloaderPatchResult.Refused) return result
+        if (customPatches.isEmpty()) {
+            val expected = Bootloader45.EXPECTED[partition]
+                ?: return BootloaderPatchResult.Refused(
+                    "There is no recorded patched SHA-256 value for $partition. Nothing was patched.",
+                )
+            val ready = result as BootloaderPatchResult.Ready
+            if (ready.info.sha256 != expected) {
+                return BootloaderPatchResult.Refused(
+                    "The patched result SHA-256 ${ready.info.sha256} does not match the recorded " +
+                        "value $expected. Nothing was patched.",
+                )
+            }
+        }
+        return result
+    }
+
+    /**
+     * Test-only entry for ZeroWipe 4.6. It accepts only the app's recorded
+     * verified original backups, then returns the patched bytes even when the
+     * result hash differs from the recorded value. This lets the 4.6 test
+     * screen save the files, show "self-check FAILED" and still share them for
+     * inspection. It never writes a partition and never asks for root.
+     */
+    fun patchVerifiedBackupForTest(
+        partition: String,
+        sourceBytes: ByteArray,
+    ): BootloaderPatchResult {
+        verifiedSourceRefusal(partition, sourceBytes)?.let { return it }
+        return patchImage(partition, sourceBytes, emptyList())
+    }
+
+    private fun verifiedSourceRefusal(
+        partition: String,
+        sourceBytes: ByteArray,
+    ): BootloaderPatchResult.Refused? {
         if (partition !in BootloaderBackup.PARTITIONS) {
             return BootloaderPatchResult.Refused("Unknown bootloader slot: $partition.")
         }
@@ -220,22 +258,7 @@ object BootloaderPatchEngine {
                     "Expected $wantOriginal, got $sourceSha. Nothing was patched.",
             )
         }
-        val result = patchImage(partition, sourceBytes, customPatches)
-        if (result is BootloaderPatchResult.Refused) return result
-        if (customPatches.isEmpty()) {
-            val expected = Bootloader45.EXPECTED[partition]
-                ?: return BootloaderPatchResult.Refused(
-                    "There is no recorded patched SHA-256 value for $partition. Nothing was patched.",
-                )
-            val ready = result as BootloaderPatchResult.Ready
-            if (ready.info.sha256 != expected) {
-                return BootloaderPatchResult.Refused(
-                    "The patched result SHA-256 ${ready.info.sha256} does not match the recorded " +
-                        "value $expected. Nothing was patched.",
-                )
-            }
-        }
-        return result
+        return null
     }
 
     /**

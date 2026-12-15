@@ -18,7 +18,7 @@ Upstream projects whose code or design is used in ZeroWipe:
    Author: georgiynesterov
    Link: https://github.com/georgiynesterov/lk-unlock
    Licence: GNU Affero General Public License v3.0 (AGPL-3.0)
-   Use: The ZeroWipe 4.5 bootloader patch engine ports the cert2
+   Use: The ZeroWipe 4.5/4.6 bootloader patch engine ports the cert2
    hash-override mode, Xiaomi public key modulus replacement, and the
    cert2 override block construction. Files: BootloaderPatchEngine.kt.
    Changes for ZeroWipe: Kotlin port, only the public RSA modulus is

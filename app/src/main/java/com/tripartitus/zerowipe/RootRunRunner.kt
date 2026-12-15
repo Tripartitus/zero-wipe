@@ -3,6 +3,7 @@ package com.tripartitus.zerowipe
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import com.tripartitus.zerowipe.root.BootloaderTest46
 import com.tripartitus.zerowipe.root.NativeRootExecutor
 import com.tripartitus.zerowipe.root.RootLog
 import com.tripartitus.zerowipe.root.RootProfile
@@ -20,6 +21,12 @@ class RootRunRunner(
     private val log: RootLog,
 ) {
     fun run(profile: RootProfile, extraEnvironment: Map<String, String> = emptyMap()): String {
+        // ZeroWipe 4.6 hard lock: this test-only build must never launch a
+        // native bootloader write, even if a future caller passes an env map.
+        if (BootloaderTest46.writeEnvBlocked(extraEnvironment)) {
+            log.add("run", "Bootloader writing is turned off in this build. No run started.", ok = false)
+            return "Bootloader writing is turned off in this build. Nothing was written."
+        }
         if (!Build.SUPPORTED_ABIS.contains("arm64-v8a")) {
             return "This build runs only on arm64-v8a. No stage ran."
         }

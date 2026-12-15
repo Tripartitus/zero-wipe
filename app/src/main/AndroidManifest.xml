@@ -119,6 +119,17 @@
             android:authorities="com.tripartitus.zerowipe.shell"
             android:exported="true" />
 
+        <!-- Shares the 4.6 bootloader-test files from app storage; not exported. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/bootloader_test_paths" />
+        </provider>
+
         <activity
             android:name=".SystemProtectionActivity"
             android:exported="false"

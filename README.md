@@ -31,6 +31,42 @@ It does not flash partitions and has no reboot code.
      backups back and checks their hashes.
 - The app only contains the public key needed for the override. It does not
   contain a private key, a ready-made patched image or a backup.
+- **System protection** (v4.7) scans installed apps and APK files for risky
+  permissions, signatures, trackers, and every URL, link, and domain found in
+  them. It checks those links against three lists: bundled **CERT Polska** and
+  **Scam Blocklist**, plus the optional **Phishing.Database** download in
+  Settings → System protection → Threat lists.
+
+### Threat lists and coverage limit
+
+**Threat lists cover phishing and scam websites only. They do not identify
+malware apps.** A list hit is not proof that an app is malware.
+
+- CERT Polska and Scam Blocklist ship in the APK as gzip assets
+  (`app/src/main/assets/threat_lists/*.txt.gz.bin`). The `.bin` suffix keeps
+  Android's asset merger from stripping and unpacking the `.gz` asset.
+- Settings → System protection → Threat lists shows each list, entry count,
+  list date, bundled copy date, last update result, and a manual **Update now**
+  button. Phishing.Database is optional, shows its size before download (about
+  11 MB / about 3.7 MB compressed), is never downloaded automatically, and can
+  be removed.
+- Manual updates fetch a fixed HTTPS manifest from
+  `https://raw.githubusercontent.com/Tripartitus/zero-wipe/main/threat-lists/manifest.json`,
+  check its Ed25519 signature with the public key embedded in the app, check
+  SHA-256, enforce compressed/uncompressed/entry caps, validate every line,
+  and atomically swap the whole snapshot. The previous snapshot and the
+  bundled copy remain as fallbacks. No account, cookie, or API key is used.
+- The private Ed25519 signing key is not in the app or the public source tree.
+  `tools/build_threat_lists.py --verify` verifies the committed assets without
+  a private key. The scheduled `Threat list update` workflow refreshes them
+  only when the repository secret `ZW_THREAT_SIGNING_KEY` is set.
+- Optional real-time protection watches new apps and APK files. When the user
+  turns on ZeroWipe link check in Accessibility settings, it also checks links
+  shown in supported browsers and warns with the list name and reason. Android
+  does not let ZeroWipe block browser pages itself; link checking is
+  best-effort.
+- The bootloader step 3 screen and its write/restore lock are unchanged from
+  4.6: test only. This build does not enable bootloader writing or restoring.
 
 ### Bootloader warning
 
@@ -58,11 +94,21 @@ Build the native payload from scratch:
 ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018" ./tools/build_root_native.sh
 ```
 
-Run the unit tests and build the debug APK:
+Verify the committed threat-list assets (no private key needed), run the unit
+tests and build the debug APK:
 
 ```sh
+python3 tools/build_threat_lists.py --verify
 ./gradlew :root:testDebugUnitTest :shell:testDebugUnitTest \
   :app:testDebugUnitTest :app:assembleDebug --no-daemon
+```
+
+To rebuild and sign a new threat-list snapshot, pass the private Ed25519 PEM
+through `--key-file` or `ZW_THREAT_SIGNING_KEY`. Never commit that key:
+
+```sh
+python3 tools/build_threat_lists.py --key-file /path/outside/repo/threat-signing.pem
+python3 tools/build_threat_lists.py --verify
 ```
 
 The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`.
@@ -95,4 +141,6 @@ Support the work: <https://buymeacoffee.com/cabelotus>
 ZeroWipe uses or ports code and designs from lk-unlock (AGPL-3.0), liblk
 (GPL-3.0-or-later), lkpatcher (GPL-3.0-or-later), GhostLock / sesame-root
 (Apache-2.0), Kadb (Apache-2.0), Okio (Apache-2.0) and Shizuku-API (MIT).
+Threat-list data: CERT Polska Warning List (neutral credit, no endorsement),
+Scam Blocklist (MIT) and Phishing.Database (MIT, optional).
 Full details are in [NOTICE](NOTICE).

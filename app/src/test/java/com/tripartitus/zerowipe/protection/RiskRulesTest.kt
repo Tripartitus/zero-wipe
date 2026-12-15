@@ -1,5 +1,8 @@
 package com.tripartitus.zerowipe.protection
 
+import com.tripartitus.zerowipe.protection.threat.ThreatLists
+import com.tripartitus.zerowipe.protection.threat.ThreatMatch
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -63,6 +66,30 @@ class RiskRulesTest {
     }
 
     @Test
+    fun threatListMatchReportsListNameAndReasonAsRiskwareNotMalware() {
+        val findings = RiskRules.evaluate(
+            base(
+                threatMatches = listOf(
+                    ThreatMatch(
+                        host = "login.evil-phish.com",
+                        listedDomain = "evil-phish.com",
+                        list = ThreatLists.CERT,
+                    )
+                )
+            )
+        )
+        val finding = findings.firstOrNull {
+            it.title == "Links to a listed phishing/scam domain"
+        }
+        assertTrue(finding != null)
+        assertEquals(FindingCategory.RISKWARE, finding!!.category)
+        assertTrue(finding.evidence.contains("CERT Polska: phishing domain"))
+        assertTrue(finding.evidence.contains("evil-phish.com"))
+        assertFalse(finding.title.contains("malware", ignoreCase = true))
+        assertTrue(finding.evidence.contains("do not identify malware apps", ignoreCase = true) || finding.evidence.contains("not malware apps", ignoreCase = true))
+    }
+
+    @Test
     fun debugCertificateSubjectIsRecognised() {
         assertTrue(RiskRules.isDebugCert("CN=Android Debug, O=Android, C=US"))
         assertTrue(RiskRules.isDebugCert("CN=Test Key"))
@@ -83,6 +110,7 @@ class RiskRulesTest {
         knownPackage: Boolean = false,
         adwareDomain: String? = null,
         phishingDomain: String? = null,
+        threatMatches: List<ThreatMatch> = emptyList(),
         permissions: Set<String> = setOf("android.permission.INTERNET"),
     ): AppSignals = AppSignals(
         packageName = "com.example.app",
@@ -105,5 +133,6 @@ class RiskRulesTest {
         apkPath = null,
         apkHash = null,
         certHash = null,
+        threatMatches = threatMatches,
     )
 }

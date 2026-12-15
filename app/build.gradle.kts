@@ -13,8 +13,8 @@ android {
         applicationId = "com.tripartitus.zerowipe"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
-        versionName = "4.6"
+        versionCode = 22
+        versionName = "4.7"
     }
 
     // Debug builds use AGP's local debug signing key by default. For a private

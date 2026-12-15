@@ -1,3 +1,12 @@
+/*
+ * ZeroWipe 4.7 -- threat-list integration and real-time link checks.
+ * Copyright (C) 2026 Tripartitus
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU Affero General Public License as published by the Free
+ * Software Foundation, either version 3 of the License, or (at your option) any
+ * later version. See LICENSE.
+ */
 package com.tripartitus.zerowipe.protection
 
 import android.content.ContentValues
@@ -106,15 +115,13 @@ class ProtectionDatabase private constructor(
 
     fun adwareToken(token: String): String? = firstString(
         "SELECT domain FROM domains WHERE token = ? " +
-            "AND source IN ('kadhosts','stevenblack','dandelionsprout','starter') LIMIT 1",
+            "AND source = 'starter' LIMIT 1",
         token,
     )
 
-    fun phishingToken(token: String): String? = firstString(
-        "SELECT domain FROM domains WHERE token = ? " +
-            "AND source IN ('phishingarmy','hagezi_pro','hagezi_tif') LIMIT 1",
-        token,
-    )
+    // The old runtime phishing feeds were retired in 4.7. Threat-list matches
+    // now come from ThreatRepository and the signed lists, not from this table.
+    fun phishingToken(@Suppress("UNUSED_PARAMETER") token: String): String? = null
 
     fun knownHash(hash: String): String? = firstString(
         "SELECT source FROM known_hashes WHERE hash = ? LIMIT 1",
@@ -259,7 +266,7 @@ class ProtectionDatabase private constructor(
     fun sampleDomains(limit: Int): List<String> {
         val out = ArrayList<String>()
         readableDatabase.rawQuery(
-            "SELECT domain FROM domains ORDER BY RANDOM() LIMIT ?",
+            "SELECT domain FROM domains WHERE source = 'starter' ORDER BY RANDOM() LIMIT ?",
             arrayOf(limit.toString()),
         ).use { cursor ->
             while (cursor.moveToNext()) out.add(cursor.getString(0))

@@ -181,13 +181,13 @@
     <!-- System protection -->
     <string name="protection_title">System protection</string>
     <string name="protection_open">Open</string>
-    <string name="protection_main_summary">Scan apps for malware, spyware, adware, and rootkits. Update threat lists. Turn on real-time checks.</string>
+    <string name="protection_main_summary">Scan apps for risky permissions, signatures, trackers, and links to listed phishing/scam domains. Update threat lists. Turn on real-time checks.</string>
     <string name="protection_tab_scan">Scan</string>
-    <string name="protection_tab_updates">Updates</string>
+    <string name="protection_tab_updates">Threat lists</string>
     <string name="protection_tab_settings">Settings</string>
 
     <string name="protection_scan_title">Scan</string>
-    <string name="protection_scan_help">Checks installed apps, permissions, signatures, trackers, and APK files.</string>
+    <string name="protection_scan_help">Checks installed apps, permissions, signatures, trackers, APK files, and every URL, link, and domain found in them against the threat lists.</string>
     <string name="protection_scan_now">Scan now</string>
     <string name="protection_deep_scan">Deep scan</string>
     <string name="protection_deep_scan_help">Uses ADB. Finds hidden packages, rootkits, device admins, VPN apps, and files in shared storage.</string>
@@ -208,27 +208,59 @@
     <string name="protection_granted">Granted</string>
     <string name="protection_not_granted">Not granted</string>
     <string name="protection_what_checks">· Installer source. Apps from outside Play Store or a known store are marked for review.
-· Known bad package names and domains from the downloaded lists.
+· Every URL, link, and domain in scanned apps and APKs matched against CERT Polska, Scam Blocklist, and optional Phishing.Database. These lists cover phishing and scam websites only; they do not identify malware apps.
 · Signing certificate changes, debug keys, and test keys.
 · Dangerous permission pairs, such as Accessibility with internet.
 · Sideloaded apps that ask for Accessibility or Device admin.
 · Ad and tracking SDK signatures inside the APK.
-· Phishing and fraud matches.
 · New apps from the last 7 days.
 · APK files in Download, Documents, and shared storage.
 
 The scan only reads. It never deletes files and never runs pm clear.</string>
 
     <string name="protection_updates_title">Threat lists</string>
-    <string name="protection_updates_help">Downloads free keyless lists. Each source keeps its own copy, hash, and status.</string>
-    <string name="protection_update_now">Update lists now</string>
-    <string name="protection_update_auto">Update lists automatically</string>
-    <string name="protection_update_auto_help">Checks once a day. Off by default.</string>
+    <string name="protection_updates_help">Checks scanned links against CERT Polska, Scam Blocklist, and the optional Phishing.Database. Updates use fixed HTTPS sources, an Ed25519-signed manifest, SHA-256 checks, size caps, and an atomic swap. No account or API key.</string>
+    <string name="protection_update_now">Update now</string>
+    <string name="protection_update_auto">Update bundled lists automatically</string>
+    <string name="protection_update_auto_help">Checks once a day for CERT Polska and Scam Blocklist. Phishing.Database is never automatic. Off by default.</string>
     <string name="protection_update_running">Updating %1$s (%2$d of %3$d)…</string>
     <string name="protection_update_done">Update done. %1$d sources ok, %2$d failed.</string>
     <string name="protection_update_failed">Update failed: %1$s</string>
-    <string name="protection_never_updated">Starter list only. Tap Update lists now.</string>
-    <string name="protection_last_update">Last update: %1$s</string>
+    <string name="protection_never_updated">Bundled copies are in use. Tap Update now to check for newer lists.</string>
+    <string name="protection_last_update">Last update attempt: %1$s</string>
+    <string name="protection_no_attempt">No update attempted yet.</string>
+    <string name="protection_attempt_ok">OK</string>
+    <string name="protection_attempt_failed">Failed</string>
+    <string name="protection_bundled_date">Bundled copy date: %1$s</string>
+    <string name="protection_bundled_copy_in_use">Using bundled copy, dated %1$s</string>
+    <string name="protection_updated_copy">Using updated copy, dated %1$s</string>
+    <string name="protection_bundled_list_date">Bundled copy date: %1$s</string>
+    <string name="protection_entry_count">%1$d entries</string>
+    <string name="protection_phishing_not_downloaded">Not downloaded</string>
+    <string name="protection_phishing_downloaded">Downloaded copy, dated %1$s</string>
+    <string name="protection_phishing_download">Download Phishing.Database (about %1$d MB)</string>
+    <string name="protection_phishing_update">Update Phishing.Database now</string>
+    <string name="protection_phishing_remove">Remove downloaded copy</string>
+    <string name="protection_phishing_optional_note">Optional. Never downloaded automatically.</string>
+    <string name="protection_phishing_size_note">About 11 MB of domains (about 3.7 MB compressed).</string>
+    <string name="protection_phishing_confirm_title">Download Phishing.Database?</string>
+    <string name="protection_phishing_confirm_message">Phishing.Database adds about 11 MB of domains (about 3.7 MB compressed). It is optional and is never updated automatically. Download now?</string>
+    <string name="protection_phishing_update_confirm_title">Update Phishing.Database?</string>
+    <string name="protection_phishing_update_confirm_message">Update the downloaded Phishing.Database copy manually? The list is about 11 MB (about 3.7 MB compressed). It is never updated automatically.</string>
+    <string name="protection_phishing_remove_title">Remove downloaded Phishing.Database?</string>
+    <string name="protection_phishing_remove_message">ZeroWipe removes only the optional Phishing.Database copy. CERT Polska and Scam Blocklist stay active.</string>
+    <string name="protection_phishing_removed">Downloaded Phishing.Database copy removed.</string>
+    <string name="protection_phishing_downloaded_badge">Downloaded</string>
+    <string name="protection_phishing_optional_badge">Optional</string>
+    <string name="protection_bundled_badge">Bundled copy</string>
+    <string name="protection_updated_badge">Updated copy</string>
+    <string name="protection_updating_lists">Updating threat lists…</string>
+    <string name="protection_download">Download</string>
+    <string name="protection_remove_download">Remove</string>
+    <string name="protection_last_result">Last update result: %1$s · %2$s</string>
+    <string name="protection_last_result_none">Last update result: not tried yet</string>
+    <string name="protection_downloading_phishing">Downloading Phishing.Database…</string>
+    <string name="protection_list_limit">Threat lists cover phishing and scam websites only. They do not identify malware apps.</string>
     <string name="protection_total_entries">%1$d entries</string>
     <string name="protection_source_ok">ok</string>
     <string name="protection_source_failed">failed</string>
@@ -239,11 +271,25 @@ The scan only reads. It never deletes files and never runs pm clear.</string>
     <string name="protection_source_licence">Licence: %1$s</string>
     <string name="protection_source_starter">Starter list</string>
     <string name="protection_starter_entries">%1$d starter entries</string>
-    <string name="protection_list_note">The lists download from public free sources. The list data is not app code. Some lists have their own licence terms.</string>
+    <string name="protection_list_note">The lists cover phishing and scam websites only and do not identify malware apps. CERT Polska data is credited neutrally; no endorsement is implied. List data is not app code.</string>
 
     <string name="protection_settings_title">Protection settings</string>
     <string name="protection_real_time">Real-time protection</string>
-    <string name="protection_real_time_help">Watches new apps and new APK files. Off by default. Shows one small ongoing notification.</string>
+    <string name="protection_real_time_help">Watches new apps and new APK files. With Accessibility access, it also checks links shown in the browser. Off by default. Shows one small ongoing notification.</string>
+    <string name="protection_link_check_title">Link checks in the browser</string>
+    <string name="protection_link_check_on">On. Accessibility access is granted, so opened links in supported browsers are checked against the lists.</string>
+    <string name="protection_link_check_need_access">Off. Link checks need Accessibility access. Android does not let ZeroWipe read or block browser traffic without it. If Android will not enable it, open App info → Allow restricted settings.</string>
+    <string name="protection_link_check_off_real_time">Off. Turn on real-time protection first.</string>
+    <string name="protection_link_settings">Open Accessibility settings</string>
+    <string name="protection_not_now">Not now</string>
+    <string name="link_guard_label">ZeroWipe link check</string>
+    <string name="link_guard_description">Checks links shown in your browser against ZeroWipe phishing and scam lists. It reports list matches in a warning notification and never sends your text anywhere.</string>
+    <string name="link_guard_prompt_title">Check links while browsing?</string>
+    <string name="link_guard_prompt_message">To warn about listed phishing and scam sites as you open links, ZeroWipe needs Accessibility access. Android does not let ZeroWipe read or block browser traffic without it. Link checking is best-effort and cannot block every page. If Android blocks the switch, open App info → Allow restricted settings first. Open Accessibility settings and turn on ZeroWipe link check?</string>
+    <string name="link_guard_open_settings">Open Accessibility settings</string>
+    <string name="link_warning_title">Unsafe link: %1$s</string>
+    <string name="protection_channel_links">Link warnings</string>
+    <string name="protection_channel_links_help">Warnings when a browser shows a link that matches a phishing or scam list.</string>
     <string name="protection_interval">Scan interval</string>
     <string name="protection_interval_6">Every 6 hours</string>
     <string name="protection_interval_12">Every 12 hours</string>
@@ -275,7 +321,7 @@ The scan only reads. It never deletes files and never runs pm clear.</string>
     <string name="protection_turn_off">Turn off</string>
 
     <string name="protection_service_title">System protection is on</string>
-    <string name="protection_service_text">Watching new apps and APK files.</string>
+    <string name="protection_service_text">Watching new apps and APK files. Link checks run when Accessibility is allowed.</string>
     <string name="protection_channel_findings">System protection alerts</string>
     <string name="protection_channel_findings_help">Alerts about apps that need review.</string>
     <string name="protection_channel_service">System protection service</string>
@@ -286,6 +332,7 @@ The scan only reads. It never deletes files and never runs pm clear.</string>
     <string name="protection_ignored_file">Ignored. ZeroWipe will not warn about this file again.</string>
 
     <string name="protection_report_title">Scan report</string>
+    <string name="protection_report_list_limit">Threat lists cover phishing and scam websites only. They do not identify malware apps.</string>
     <string name="protection_report_summary">%1$d findings · %2$d apps scanned · %3$s</string>
     <string name="protection_report_empty">No findings. Nothing needs review.</string>
     <string name="protection_report_deep">Deep scan</string>

@@ -1,3 +1,12 @@
+/*
+ * ZeroWipe 4.7 -- threat-list integration and real-time link checks.
+ * Copyright (C) 2026 Tripartitus
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU Affero General Public License as published by the Free
+ * Software Foundation, either version 3 of the License, or (at your option) any
+ * later version. See LICENSE.
+ */
 package com.tripartitus.zerowipe.protection
 
 import android.Manifest
@@ -24,6 +33,7 @@ data class AppSignals(
     val apkPath: String?,
     val apkHash: String?,
     val certHash: String?,
+    val threatMatches: List<com.tripartitus.zerowipe.protection.threat.ThreatMatch> = emptyList(),
     val now: Long = System.currentTimeMillis(),
 )
 
@@ -88,6 +98,27 @@ object RiskRules {
                 "Matches a phishing list",
                 "The app name or package matches a phishing domain: ${s.phishingDomain}.",
                 "Remove this app.",
+            )
+        }
+        for (match in s.threatMatches) {
+            val reason = buildString {
+                append(match.list.displayName)
+                append(": ")
+                append(match.list.reason)
+                append(" — ")
+                append(match.listedDomain)
+                if (match.host != match.listedDomain) {
+                    append(" (link host ")
+                    append(match.host)
+                    append(")")
+                }
+            }
+            out += RiskFinding(
+                FindingCategory.RISKWARE,
+                Severity.MEDIUM,
+                "Links to a listed phishing/scam domain",
+                reason + ". The list covers phishing/scam websites only, not malware apps.",
+                "Review the app and the link. Remove the app if you did not expect it.",
             )
         }
         if (s.adwareDomain != null) {

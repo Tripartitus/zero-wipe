@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ZeroWipe 4.7: optional best-effort link checking. Copyright (C) 2026 Tripartitus, AGPL-3.0-or-later. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeViewClicked|typeViewFocused|typeViewTextChanged|typeWindowContentChanged|typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagIncludeNotImportantViews|flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/link_guard_description"
+    android:notificationTimeout="300"
+    android:settingsActivity="com.tripartitus.zerowipe.SystemProtectionActivity" />

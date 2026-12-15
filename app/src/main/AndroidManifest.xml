@@ -160,6 +160,20 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Optional best-effort link checks. Enabled only by the user in Accessibility settings. -->
+        <service
+            android:name=".protection.LinkGuardService"
+            android:exported="true"
+            android:label="@string/link_guard_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/link_guard_service" />
+        </service>
+
         <receiver
             android:name=".protection.PackageChangeReceiver"
             android:exported="true">

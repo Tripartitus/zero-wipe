@@ -1,3 +1,12 @@
+/*
+ * ZeroWipe 4.7 -- threat-list integration and real-time link checks.
+ * Copyright (C) 2026 Tripartitus
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU Affero General Public License as published by the Free
+ * Software Foundation, either version 3 of the License, or (at your option) any
+ * later version. See LICENSE.
+ */
 package com.tripartitus.zerowipe.protection
 
 import android.Manifest
@@ -16,6 +25,10 @@ import com.tripartitus.zerowipe.core.AllFilesAccess
 import com.tripartitus.zerowipe.core.formatBytes
 import com.tripartitus.zerowipe.deep.DeepCleanConnection
 import com.tripartitus.zerowipe.deep.DeepCleanConnectionHolder
+import com.tripartitus.zerowipe.protection.threat.ApkLinkExtractor
+import com.tripartitus.zerowipe.protection.threat.ThreatIndex
+import com.tripartitus.zerowipe.protection.threat.ThreatMatch
+import com.tripartitus.zerowipe.protection.threat.ThreatRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -38,6 +51,23 @@ class ProtectionScanner(private val context: Context) {
     ): ScanReport = withContext(Dispatchers.IO) {
         val started = System.currentTimeMillis()
         val findings = ArrayList<Finding>()
+        val threatIndex = runCatching { ThreatRepository.get(context).index() }.getOrNull()
+        if (threatIndex == null) {
+            findings += Finding(
+                id = "threat-lists-unavailable",
+                packageName = null,
+                appLabel = "Threat lists",
+                category = FindingCategory.RISKWARE,
+                severity = Severity.LOW,
+                title = "Threat lists could not be loaded",
+                evidence = "The phishing and scam lists failed to load. Link checks against the lists are skipped in this scan.",
+                advice = "Open Threat lists in System protection and tap Update now, or reinstall ZeroWipe.",
+                canDisable = false,
+                canRemove = false,
+                canRevoke = false,
+                source = "scan",
+            )
+        }
         val allowed = db.allowedPackages()
         val own = context.packageName
         val installed = pm.getInstalledPackages(FLAGS)
@@ -76,11 +106,15 @@ class ProtectionScanner(private val context: Context) {
             val internet = permissions.contains(Manifest.permission.INTERNET)
             val tokens = ListParser.packageTokens(pkg, label)
             var adware: String? = null
-            var phishing: String? = null
             for (token in tokens) {
                 if (adware == null) adware = db.adwareToken(token)
-                if (phishing == null) phishing = db.phishingToken(token)
             }
+            val threatMatches = threatIndex?.let { index ->
+                val apks = ArrayList<File>()
+                apks.add(File(app.sourceDir))
+                app.splitSourceDirs?.forEach { apks.add(File(it)) }
+                ApkLinkExtractor.scanFiles(apks, index)
+            }.orEmpty()
 
             val signals = AppSignals(
                 packageName = pkg,
@@ -99,10 +133,11 @@ class ProtectionScanner(private val context: Context) {
                 firstInstallTime = info.firstInstallTime,
                 knownPackage = db.isKnownPackage(pkg),
                 adwareDomain = adware,
-                phishingDomain = phishing,
+                phishingDomain = null,
                 apkPath = app.sourceDir,
                 apkHash = apkHash,
                 certHash = cert?.sha256,
+                threatMatches = threatMatches,
             )
             for (risk in RiskRules.evaluate(signals)) {
                 findings += risk.toFinding(pkg, label, false, app.sourceDir)
@@ -110,10 +145,10 @@ class ProtectionScanner(private val context: Context) {
         }
 
         if (packageFilter == null && apkFilter == null) {
-            findings += scanSharedApks(allowed, onProgress)
+            findings += scanSharedApks(allowed, threatIndex, onProgress)
         }
         if (apkFilter != null) {
-            scanOneApk(File(apkFilter), allowed)?.let { findings += it }
+            findings += scanOneApk(File(apkFilter), allowed, threatIndex)
         }
         if (deep) {
             findings += deepScan(
@@ -123,6 +158,7 @@ class ProtectionScanner(private val context: Context) {
                 notificationListeners = notificationListeners,
                 vpn = vpn,
                 allowed = allowed,
+                threatIndex = threatIndex,
                 onProgress = onProgress,
             )
         }
@@ -227,6 +263,7 @@ class ProtectionScanner(private val context: Context) {
 
     private suspend fun scanSharedApks(
         allowed: Set<String>,
+        threatIndex: ThreatIndex?,
         onProgress: suspend (ScanProgress) -> Unit,
     ): List<Finding> {
         if (!AllFilesAccess.isGranted(context)) {
@@ -268,15 +305,19 @@ class ProtectionScanner(private val context: Context) {
         val out = ArrayList<Finding>()
         files.forEachIndexed { index, file ->
             onProgress(ScanProgress("Checking APK files", index + 1, files.size))
-            scanOneApk(file, allowed)?.let { out += it }
+            out += scanOneApk(file, allowed, threatIndex)
         }
         return out
     }
 
-    private fun scanOneApk(file: File, allowed: Set<String>): Finding? {
-        if (!file.isFile) return null
+    private fun scanOneApk(
+        file: File,
+        allowed: Set<String>,
+        threatIndex: ThreatIndex?,
+    ): List<Finding> {
+        if (!file.isFile) return emptyList()
         val key = "file:${file.absolutePath}"
-        if (key in allowed) return null
+        if (key in allowed) return emptyList()
         val hash = hashFile(file)
         val archive = runCatching { pm.getPackageArchiveInfo(file.absolutePath, 0) }.getOrNull()
         val pkg = archive?.packageName
@@ -311,7 +352,8 @@ class ProtectionScanner(private val context: Context) {
                 nameMatch != null -> append(". The name matches a listed domain: $nameMatch.")
             }
         }
-        return Finding(
+        val out = ArrayList<Finding>()
+        out += Finding(
             id = "apk|${file.absolutePath}|$title",
             packageName = pkg,
             appLabel = label,
@@ -326,6 +368,57 @@ class ProtectionScanner(private val context: Context) {
             apkPath = file.absolutePath,
             source = "apk",
         )
+        if (threatIndex != null) {
+            for (match in ApkLinkExtractor.scanFile(file, threatIndex)) {
+                out += threatMatchFinding(
+                    appLabel = label,
+                    packageName = pkg,
+                    apkPath = file.absolutePath,
+                    source = "apk",
+                    match = match,
+                    idPrefix = "apk|${file.absolutePath}",
+                )
+            }
+        }
+        return out
+    }
+
+    private fun threatMatchFinding(
+        appLabel: String,
+        packageName: String?,
+        apkPath: String?,
+        source: String,
+        match: ThreatMatch,
+        idPrefix: String,
+    ): Finding {
+        val evidence = buildString {
+            append(match.list.displayName)
+            append(": ")
+            append(match.list.reason)
+            append(" — ")
+            append(match.listedDomain)
+            if (match.host != match.listedDomain) {
+                append(" (link host ")
+                append(match.host)
+                append(")")
+            }
+            append(". The list covers phishing/scam websites only, not malware apps.")
+        }
+        return Finding(
+            id = "$idPrefix|threat|${match.list.id}|${match.listedDomain}|${match.host}",
+            packageName = packageName,
+            appLabel = appLabel,
+            category = FindingCategory.RISKWARE,
+            severity = Severity.MEDIUM,
+            title = "Links to a listed phishing/scam domain",
+            evidence = evidence,
+            advice = "Review the app and the link. Remove the app or file if you did not expect it.",
+            canDisable = packageName != null && source == "rule",
+            canRemove = packageName != null && source == "rule",
+            canRevoke = false,
+            apkPath = apkPath,
+            source = source,
+        )
     }
 
     private suspend fun deepScan(
@@ -335,6 +428,7 @@ class ProtectionScanner(private val context: Context) {
         notificationListeners: Set<String>,
         vpn: Set<String>,
         allowed: Set<String>,
+        threatIndex: ThreatIndex?,
         onProgress: suspend (ScanProgress) -> Unit,
     ): List<Finding> {
         if (!ProtectionActions.isAdbReady(context)) {
@@ -372,7 +466,7 @@ class ProtectionScanner(private val context: Context) {
         onProgress(ScanProgress("Deep scan: access", 0, 1))
         out += accessFindings(installed, accessibility, deviceAdmins, notificationListeners, vpn, allowed)
         onProgress(ScanProgress("Deep scan: APK files", 0, 1))
-        out += deepApkFindings(connection, allowed)
+        out += deepApkFindings(connection, allowed, threatIndex)
         onProgress(ScanProgress("Deep scan: app data", 0, 1))
         out += appDataFindings(connection, installed, allowed)
         onProgress(ScanProgress("Deep scan: temp files", 0, 1))
@@ -535,6 +629,7 @@ class ProtectionScanner(private val context: Context) {
     private suspend fun deepApkFindings(
         connection: DeepCleanConnection,
         allowed: Set<String>,
+        threatIndex: ThreatIndex?,
     ): List<Finding> {
         val out = ArrayList<Finding>()
         val paths = runCatching {
@@ -572,6 +667,19 @@ class ProtectionScanner(private val context: Context) {
                 apkPath = path,
                 source = "deep",
             )
+            val local = File(path)
+            if (threatIndex != null && local.isFile && local.canRead()) {
+                for (match in ApkLinkExtractor.scanFile(local, threatIndex)) {
+                    out += threatMatchFinding(
+                        appLabel = name,
+                        packageName = null,
+                        apkPath = path,
+                        source = "deep",
+                        match = match,
+                        idPrefix = "deepapk|$path",
+                    )
+                }
+            }
         }
         return out
     }
@@ -761,7 +869,7 @@ class ProtectionScanner(private val context: Context) {
         system: Boolean,
         apkPath: String?,
     ): Finding = Finding(
-        id = "$packageName|${category.name}|$title",
+        id = "$packageName|${category.name}|$title|${evidence.hashCode()}",
         packageName = packageName,
         appLabel = label,
         category = category,

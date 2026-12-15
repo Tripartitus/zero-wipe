@@ -26,6 +26,19 @@
         android:textSize="13sp"
         tools:text="3 findings · 120 apps scanned · Normal scan" />
 
+    <TextView
+        android:id="@+id/reportListLimitText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:lineSpacingExtra="2dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="8dp"
+        android:text="@string/protection_report_list_limit"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

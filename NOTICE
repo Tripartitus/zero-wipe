@@ -74,16 +74,27 @@ Upstream projects whose code or design is used in ZeroWipe:
    Copyright (c) 2021 RikkaW
    Licence: MIT License (see LICENSES/MIT-Shizuku-API.txt)
 
-Threat list sources downloaded at runtime (list data only; not app code):
+Threat list data (list data only; not app code):
 
-- Hagezi DNS Blocklists, https://github.com/hagezi/dns-blocklists, GPL-3.0
-- Phishing Army, https://phishing.army/, CC BY-NC 4.0 (generated feed)
-- StevenBlack hosts, https://github.com/StevenBlack/hosts, MIT
-- KADhosts, https://github.com/PolishFiltersTeam/KADhosts, CC BY-SA 4.0
-- Badd-Boyz Hosts, https://github.com/mitchellkrogza/Badd-Boyz-Hosts, MIT
-- DandelionSprout Anti-Malware List, https://github.com/DandelionSprout/adfilt,
-  Dandelicence 1.4
-- malware-filter URLhaus mirror, https://github.com/curbengh/malware-filter, MIT
+- CERT Polska Warning List, NASK-PIB, https://cert.pl/en/warning-list/ and
+  https://hole.cert.pl/domains/v2/domains.txt. Neutral credit: Contains data
+  from CERT Polska / NASK-PIB (Warning List). Attribution is not required by
+  the provider's terms; no endorsement by NASK-PIB or CERT Polska is implied.
+  Bundled in the APK as a compressed asset; updated from a fixed HTTPS source.
+- Scam Blocklist, Copyright (c) 2019 durablenapkin,
+  https://github.com/durablenapkin/scamblocklist, MIT License
+  (full text in LICENSES/MIT-Scam-Blocklist.txt and in the in-app notices).
+  Bundled in the APK as a compressed asset.
+- Phishing.Database, Copyright (c) 2018-2025 Mitchell Krog, Nissar Chababy,
+  and contributors, https://github.com/Phishing-Database/Phishing.Database,
+  MIT License (full text in LICENSES/MIT-Phishing-Database.txt and in the
+  in-app notices). Optional Settings download only; never automatic.
+
+The lists cover phishing and scam websites only. They do not identify malware
+apps. The list data is provided as-is without warranty. ZeroWipe's downloader,
+parser, Ed25519 manifest verifier, hash/size checks and matcher are original
+AGPL-3.0-or-later code. Only the public Ed25519 verification key is embedded;
+the signing private key is kept outside the app and the public source tree.
 
 App licence texts are in LICENSE (AGPL-3.0). Additional upstream licence
 texts are collected in LICENSES/ and in the upstream source folders.

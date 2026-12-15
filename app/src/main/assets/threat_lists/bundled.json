@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "version": 2026121501,
+  "generatedAt": "2026-12-15T22:27:01Z",
+  "bundledDate": "2026-12-15",
+  "lists": [
+    {
+      "id": "cert_polska",
+      "name": "CERT Polska",
+      "reason": "phishing domain",
+      "date": "2026-12-15",
+      "sourceUrl": "https://hole.cert.pl/domains/v2/domains.txt",
+      "compressedBytes": 885682,
+      "uncompressedBytes": 2784054,
+      "entries": 131747,
+      "sha256": "5004920628fb6d9bbf3fe12ea35d8f3edb31826118f468d571a62870979f67a6",
+      "licence": "CERT Polska Warning List, NASK-PIB. Use for any purpose including commercial, without warranty. Attribution is not required."
+    },
+    {
+      "id": "scam_blocklist",
+      "name": "Scam Blocklist",
+      "reason": "scam domain",
+      "date": "2026-12-15",
+      "sourceUrl": "https://raw.githubusercontent.com/durablenapkin/scamblocklist/master/hosts.txt",
+      "compressedBytes": 11879,
+      "uncompressedBytes": 42186,
+      "entries": 2178,
+      "sha256": "df7baacd51b35f6d8eb561a5bc230c8c119a1989db5b410712dd7fbce9c1abfb",
+      "licence": "MIT License, Copyright (c) 2019 durablenapkin"
+    }
+  ]
+}

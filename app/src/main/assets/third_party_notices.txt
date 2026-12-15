@@ -71,38 +71,73 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ---------------------------------------------------------------------------
-Threat list sources (downloaded at runtime; not bundled in the APK)
+Threat list data (not app code)
 
-The list data is not app code. The app downloader is original code.
+The lists cover phishing and scam websites only. They do not identify malware
+apps and do not prove that an app is malware. The lists are provided as-is
+without warranty. ZeroWipe's downloader, parser, manifest verifier and matching
+code are original AGPL-3.0-or-later code.
 
-Hagezi DNS Blocklists
-https://github.com/hagezi/dns-blocklists
-Licence: GPL-3.0 (list data)
+CERT Polska Warning List
+Source: CERT Polska / NASK-PIB
+https://cert.pl/en/warning-list/
+https://hole.cert.pl/domains/v2/domains.txt
+Neutral credit: Contains data from CERT Polska / NASK-PIB (Warning List).
+No endorsement by NASK-PIB or CERT Polska is implied. The data may be used for
+any purpose including commercial use, without warranty; attribution is not
+required. Bundled in the APK as a compressed asset.
 
-Phishing Army
-https://phishing.army/
-Licence: CC BY-NC 4.0 (generated feed; upstream sources vary)
-
-StevenBlack hosts
-https://github.com/StevenBlack/hosts
+Scam Blocklist
+https://github.com/durablenapkin/scamblocklist
+Copyright (c) 2019 durablenapkin
 Licence: MIT
+Bundled in the APK as a compressed asset.
 
-KADhosts
-https://github.com/PolishFiltersTeam/KADhosts
-Licence: CC BY-SA 4.0
+MIT License (Scam Blocklist)
 
-Badd-Boyz Hosts
-https://github.com/mitchellkrogza/Badd-Boyz-Hosts
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Phishing.Database
+https://github.com/Phishing-Database/Phishing.Database
+Copyright (c) 2018-2025 Mitchell Krog, Nissar Chababy, and contributors
 Licence: MIT
+Optional download only; never downloaded automatically.
 
-DandelionSprout Anti-Malware List
-https://github.com/DandelionSprout/adfilt
-Licence: Dandelicence 1.4
+MIT License (Phishing.Database)
 
-malware-filter URLhaus mirror
-https://github.com/curbengh/malware-filter
-Licence: MIT
-Not downloaded in this build because the file is about 22 MB.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 GhostLock (CVE-2026-43499) native port
 Upstream: Haoyu-UT/sesame-root (formerly robust-ghostlock-app)

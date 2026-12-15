@@ -1,3 +1,12 @@
+/*
+ * ZeroWipe 4.7 -- threat-list integration and real-time link checks.
+ * Copyright (C) 2026 Tripartitus
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU Affero General Public License as published by the Free
+ * Software Foundation, either version 3 of the License, or (at your option) any
+ * later version. See LICENSE.
+ */
 package com.tripartitus.zerowipe.protection
 
 import android.content.Context
@@ -17,6 +26,7 @@ import java.util.concurrent.TimeUnit
 object ProtectionScheduler {
 
     const val UPDATE_NOW = "protection_update_now"
+    const val PHISHING_NOW = "protection_phishing_download_now"
     const val UPDATE_PERIODIC = "protection_update_periodic"
     const val SCAN_PERIODIC = "protection_scan_periodic"
 
@@ -38,6 +48,16 @@ object ProtectionScheduler {
             .build()
         WorkManager.getInstance(context)
             .enqueueUniqueWork(UPDATE_NOW, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    /** Manual only. The periodic worker never carries this flag. */
+    fun downloadPhishingNow(context: Context) {
+        val request = OneTimeWorkRequestBuilder<ListUpdateWorker>()
+            .setInputData(workDataOf(ListUpdateWorker.KEY_PHISHING to true))
+            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+            .build()
+        WorkManager.getInstance(context)
+            .enqueueUniqueWork(PHISHING_NOW, ExistingWorkPolicy.REPLACE, request)
     }
 
     fun scheduleScan(context: Context, hours: Int) {

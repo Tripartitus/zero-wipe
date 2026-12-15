@@ -1,3 +1,12 @@
+/*
+ * ZeroWipe 4.7 -- threat-list integration and real-time link checks.
+ * Copyright (C) 2026 Tripartitus
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU Affero General Public License as published by the Free
+ * Software Foundation, either version 3 of the License, or (at your option) any
+ * later version. See LICENSE.
+ */
 package com.tripartitus.zerowipe
 
 import android.Manifest
@@ -13,6 +22,7 @@ import android.widget.ArrayAdapter
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -21,6 +31,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.tripartitus.zerowipe.databinding.FragmentProtectionSettingsBinding
 import com.tripartitus.zerowipe.deep.DeepCleanConnectionHolder
 import com.tripartitus.zerowipe.deep.DeepCleanConnectionStatus
+import com.tripartitus.zerowipe.protection.LinkGuard
 import com.tripartitus.zerowipe.protection.ProtectionDatabase
 import com.tripartitus.zerowipe.protection.ProtectionScheduler
 import com.tripartitus.zerowipe.protection.ProtectionSettings
@@ -77,6 +88,9 @@ class ProtectionSettingsFragment : Fragment() {
         setupInterval()
         setupSafetySwitches()
         binding.clearIgnoredButton.setOnClickListener { confirmClearIgnored() }
+        binding.linkSettingsButton.setOnClickListener {
+            LinkGuard.openAccessibilitySettings(requireContext())
+        }
         binding.licencesButton.setOnClickListener { LicencesDialog.show(requireContext()) }
         binding.adbButton.setOnClickListener {
             startActivity(Intent(requireContext(), DeepCleanActivity::class.java))
@@ -105,6 +119,7 @@ class ProtectionSettingsFragment : Fragment() {
         setRealTimeSwitch(settings.realTime)
         updateSafetySwitches()
         refreshIgnored()
+        refreshLinkStatus()
     }
 
     private fun setupInterval() {
@@ -196,6 +211,35 @@ class ProtectionSettingsFragment : Fragment() {
         settings.realTime = enabled
         ProtectionScheduler.sync(ctx)
         setRealTimeSwitch(enabled)
+        refreshLinkStatus()
+        if (enabled && !LinkGuard.isEnabled(ctx)) showLinkGuardPrompt()
+    }
+
+    private fun refreshLinkStatus() {
+        val view = _binding ?: return
+        val ctx = context ?: return
+        val realTime = settings.realTime
+        val enabled = LinkGuard.isEnabled(ctx)
+        view.linkCheckStatus.text = getString(
+            when {
+                !realTime -> R.string.protection_link_check_off_real_time
+                enabled -> R.string.protection_link_check_on
+                else -> R.string.protection_link_check_need_access
+            }
+        )
+        view.linkSettingsButton.isVisible = realTime && !enabled
+    }
+
+    private fun showLinkGuardPrompt() {
+        val ctx = context ?: return
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle(R.string.link_guard_prompt_title)
+            .setMessage(R.string.link_guard_prompt_message)
+            .setPositiveButton(R.string.link_guard_open_settings) { _, _ ->
+                LinkGuard.openAccessibilitySettings(requireContext())
+            }
+            .setNegativeButton(R.string.protection_not_now, null)
+            .show()
     }
 
     private fun setRealTimeSwitch(enabled: Boolean) {

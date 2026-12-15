@@ -1,3 +1,12 @@
+/*
+ * ZeroWipe 4.7 -- threat-list integration and real-time link checks.
+ * Copyright (C) 2026 Tripartitus
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU Affero General Public License as published by the Free
+ * Software Foundation, either version 3 of the License, or (at your option) any
+ * later version. See LICENSE.
+ */
 package com.tripartitus.zerowipe.protection
 
 import android.Manifest
@@ -19,6 +28,7 @@ object NotificationHelper {
 
     const val CHANNEL_FINDINGS = "protection_findings"
     const val CHANNEL_SERVICE = "protection_service"
+    const val CHANNEL_LINKS = "protection_link_warnings"
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -38,7 +48,42 @@ object NotificationHelper {
             description = context.getString(R.string.protection_channel_service_help)
             setShowBadge(false)
         }
-        manager.createNotificationChannels(listOf(findings, service))
+        val links = NotificationChannel(
+            CHANNEL_LINKS,
+            context.getString(R.string.protection_channel_links),
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = context.getString(R.string.protection_channel_links_help)
+            enableVibration(true)
+        }
+        manager.createNotificationChannels(listOf(findings, service, links))
+    }
+
+    fun notifyUnsafeLink(
+        context: Context,
+        host: String,
+        match: com.tripartitus.zerowipe.protection.threat.ThreatMatch,
+    ) {
+        if (!canNotify(context)) return
+        val open = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, SystemProtectionActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val label = "${match.list.displayName}: ${match.list.reason}"
+        val text = "$label — ${match.listedDomain}\nChecked link host: $host\nZeroWipe cannot block browser pages. Leave the site if you do not trust it."
+        val id = "link|${match.list.id}|${match.listedDomain}|$host".hashCode()
+        val builder = NotificationCompat.Builder(context, CHANNEL_LINKS)
+            .setSmallIcon(R.drawable.ic_stat_protection)
+            .setContentTitle(context.getString(R.string.link_warning_title, host))
+            .setContentText("$label — ${match.listedDomain}")
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+        NotificationManagerCompat.from(context).notify(id, builder.build())
     }
 
     fun serviceNotification(context: Context): android.app.Notification {

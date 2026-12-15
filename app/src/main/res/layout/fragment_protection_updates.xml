@@ -47,22 +47,23 @@
                     android:textSize="13sp" />
 
                 <TextView
-                    android:id="@+id/lastUpdateText"
+                    android:id="@+id/bundledDateText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="@string/protection_never_updated"
                     android:textColor="?attr/colorOnSurface"
-                    android:textSize="14sp" />
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    tools:text="Bundled copy date: 15 Dec 2026" />
 
                 <TextView
-                    android:id="@+id/entriesText"
+                    android:id="@+id/lastUpdateText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/protection_never_updated"
                     android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="13sp"
-                    tools:text="152,000 entries" />
+                    android:textSize="12sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/updateButton"
@@ -88,6 +89,16 @@
                     android:layout_marginTop="8dp"
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="13sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="2dp"
+                    android:text="@string/protection_list_limit"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -156,12 +167,12 @@
                     android:textSize="12sp" />
 
                 <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/sourceList"
+                    android:id="@+id/threatList"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:nestedScrollingEnabled="false"
-                    tools:listitem="@layout/item_source_status" />
+                    tools:listitem="@layout/item_threat_list" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>

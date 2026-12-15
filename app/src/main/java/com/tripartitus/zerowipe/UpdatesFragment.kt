@@ -1,23 +1,36 @@
+/*
+ * ZeroWipe 4.7 -- Settings > Threat lists screen.
+ * Copyright (C) 2026 Tripartitus
+ *
+ * This program is free software: you can redistribute it and/or modify it under
+ * the terms of the GNU Affero General Public License as published by the Free
+ * Software Foundation, either version 3 of the License, or (at your option) any
+ * later version. See LICENSE.
+ */
 package com.tripartitus.zerowipe
 
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
-import com.tripartitus.zerowipe.core.formatBytes
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.tripartitus.zerowipe.databinding.FragmentProtectionUpdatesBinding
-import com.tripartitus.zerowipe.protection.ProtectionDatabase
-import com.tripartitus.zerowipe.protection.ProtectionLists
 import com.tripartitus.zerowipe.protection.ProtectionScheduler
 import com.tripartitus.zerowipe.protection.ProtectionSettings
-import com.tripartitus.zerowipe.protection.SourceStatus
-import java.text.DateFormat
-import java.util.Date
+import com.tripartitus.zerowipe.protection.threat.ThreatListOverview
+import com.tripartitus.zerowipe.protection.threat.ThreatRepository
+import com.tripartitus.zerowipe.protection.threat.ThreatUpdater
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
 
 class UpdatesFragment : Fragment() {
 
@@ -25,8 +38,13 @@ class UpdatesFragment : Fragment() {
     private val binding get() = _binding!!
 
     private lateinit var settings: ProtectionSettings
-    private lateinit var db: ProtectionDatabase
-    private val adapter = SourceStatusAdapter()
+    private val adapter = ThreatListAdapter(
+        onDownloadPhishing = { confirmDownloadPhishing() },
+        onUpdatePhishing = { confirmUpdatePhishing() },
+        onRemovePhishing = { confirmRemovePhishing() },
+    )
+    private val activeWork = LinkedHashMap<UUID, Pair<WorkInfo, Boolean>>()
+    private val seenStates = HashMap<UUID, WorkInfo.State>()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -40,108 +58,192 @@ class UpdatesFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         settings = ProtectionSettings(requireContext())
-        db = ProtectionDatabase.get(requireContext())
 
-        binding.sourceList.layoutManager = LinearLayoutManager(requireContext())
-        binding.sourceList.adapter = adapter
+        binding.threatList.layoutManager = LinearLayoutManager(requireContext())
+        binding.threatList.adapter = adapter
+        binding.bundledDateText.text = getString(R.string.protection_bundled_date, "…")
 
         binding.autoUpdateSwitch.isChecked = settings.autoUpdate
         binding.autoUpdateSwitch.setOnCheckedChangeListener { _, checked ->
             settings.autoUpdate = checked
             ProtectionScheduler.sync(requireContext())
-            refresh()
         }
         binding.updateButton.setOnClickListener {
+            binding.statusText.text = getString(R.string.protection_updating_lists)
             ProtectionScheduler.updateNow(requireContext())
         }
 
-        WorkManager.getInstance(requireContext())
-            .getWorkInfosForUniqueWorkLiveData(ProtectionScheduler.UPDATE_NOW)
-            .observe(viewLifecycleOwner) { infos ->
-                render(infos.firstOrNull())
-            }
+        val wm = WorkManager.getInstance(requireContext())
+        wm.getWorkInfosForUniqueWorkLiveData(ProtectionScheduler.UPDATE_NOW)
+            .observe(viewLifecycleOwner) { infos -> onWorkChanged(infos, phishing = false) }
+        wm.getWorkInfosForUniqueWorkLiveData(ProtectionScheduler.PHISHING_NOW)
+            .observe(viewLifecycleOwner) { infos -> onWorkChanged(infos, phishing = true) }
 
-        refresh()
+        refreshAsync()
     }
 
     override fun onResume() {
         super.onResume()
-        refresh()
+        refreshAsync()
     }
 
-    private fun render(info: WorkInfo?) {
+    private fun onWorkChanged(
+        infos: List<WorkInfo>,
+        @Suppress("UNUSED_PARAMETER") phishing: Boolean,
+    ) {
+        val info = infos.firstOrNull()
+        val binding = _binding ?: return
         if (info == null) {
-            binding.updateButton.isEnabled = true
-            binding.progress.isVisible = false
+            renderBusy()
             return
         }
-        when (info.state) {
-            WorkInfo.State.RUNNING, WorkInfo.State.ENQUEUED -> {
-                binding.updateButton.isEnabled = false
-                binding.progress.isVisible = true
-                val source = info.progress.getString("source")
-                val done = info.progress.getInt("done", 0)
-                val total = info.progress.getInt("total", 0)
-                binding.statusText.text = if (source != null && total > 0) {
-                    getString(R.string.protection_update_running, source, done, total)
-                } else {
-                    getString(R.string.protection_scanning)
-                }
-            }
-            WorkInfo.State.SUCCEEDED -> {
-                binding.updateButton.isEnabled = true
-                binding.progress.isVisible = false
-                binding.statusText.text = getString(
+        val previous = seenStates[info.id]
+        seenStates[info.id] = info.state
+        if (info.state == WorkInfo.State.RUNNING || info.state == WorkInfo.State.ENQUEUED) {
+            activeWork[info.id] = info to phishing
+            renderBusy()
+            return
+        }
+        activeWork.remove(info.id)
+        val finishedNow = previous == WorkInfo.State.RUNNING || previous == WorkInfo.State.ENQUEUED
+        if (finishedNow && info.state == WorkInfo.State.SUCCEEDED) {
+            binding.statusText.text = info.outputData.getString("message")
+                ?: getString(
                     R.string.protection_update_done,
                     info.outputData.getInt("ok", 0),
                     info.outputData.getInt("failed", 0),
                 )
-                refresh()
+            refreshAsync()
+        } else if (finishedNow && info.state == WorkInfo.State.FAILED) {
+            binding.statusText.text = getString(
+                R.string.protection_update_failed,
+                info.outputData.getString("error")
+                    ?: info.outputData.getString("message")
+                    ?: "?",
+            )
+            refreshAsync()
+        }
+        renderBusy()
+    }
+
+    private fun renderBusy() {
+        val binding = _binding ?: return
+        val running = activeWork.values.firstOrNull { (info, _) ->
+            info.state == WorkInfo.State.RUNNING || info.state == WorkInfo.State.ENQUEUED
+        }
+        if (running == null) {
+            binding.progress.isVisible = false
+            binding.updateButton.isEnabled = true
+            return
+        }
+        val (info, phishing) = running
+        binding.progress.isVisible = true
+        binding.updateButton.isEnabled = false
+        val source = info.progress.getString("source")
+        val done = info.progress.getInt("done", 0)
+        val total = info.progress.getInt("total", 0)
+        binding.statusText.text = when {
+            source != null && total > 0 ->
+                getString(R.string.protection_update_running, source, done, total)
+            phishing -> getString(R.string.protection_downloading_phishing)
+            else -> getString(R.string.protection_updating_lists)
+        }
+    }
+
+    private fun refreshAsync() {
+        val app = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val repo = ThreatRepository.get(app)
+                    Triple(repo.overview(), repo.bundledDate(), repo.index().version)
+                }
             }
-            WorkInfo.State.FAILED -> {
-                binding.updateButton.isEnabled = true
-                binding.progress.isVisible = false
-                binding.statusText.text = getString(
+            val binding = _binding ?: return@launch
+            result.onSuccess { (rows, bundledDate, _) ->
+                adapter.submitList(rows)
+                binding.bundledDateText.text = bundledDate?.let {
+                    getString(R.string.protection_bundled_date, ThreatFormat.listDate(it))
+                } ?: getString(R.string.protection_bundled_date, "?")
+                renderLastAttempt(rows)
+            }.onFailure { error ->
+                binding.lastUpdateText.text = getString(
                     R.string.protection_update_failed,
-                    info.outputData.getString("error") ?: "?",
+                    error.message ?: "?",
                 )
-                refresh()
-            }
-            else -> {
-                binding.updateButton.isEnabled = true
-                binding.progress.isVisible = false
             }
         }
     }
 
-    private fun refresh() {
-        val last = db.lastUpdate()
-        binding.lastUpdateText.text = if (last == null) {
-            getString(R.string.protection_never_updated)
+    private fun renderLastAttempt(rows: List<ThreatListOverview>) {
+        val binding = _binding ?: return
+        val latest = rows.mapNotNull { it.lastStatus }.maxByOrNull { it.at }
+        if (latest == null) {
+            binding.lastUpdateText.text = getString(R.string.protection_never_updated)
         } else {
-            getString(
+            val label = getString(
+                if (latest.ok) R.string.protection_attempt_ok else R.string.protection_attempt_failed,
+            )
+            binding.lastUpdateText.text = getString(
                 R.string.protection_last_update,
-                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-                    .format(Date(last)),
+                "$label — ${latest.message} (${ThreatFormat.dateTime(latest.at)})",
             )
         }
-        binding.entriesText.text = getString(R.string.protection_total_entries, db.domainCount())
-        val byId = db.sources().associateBy { it.id }
-        val rows = ProtectionLists.SOURCES.map { source ->
-            byId[source.id] ?: SourceStatus(
-                id = source.id,
-                name = source.name,
-                url = source.url,
-                licence = source.licence,
-                status = "never",
-                error = null,
-                bytes = 0,
-                sha256 = null,
-                entries = 0,
-                fetchedAt = null,
-            )
-        }
-        adapter.submitList(rows)
+    }
+
+    private fun isBusy(): Boolean = activeWork.values.any { (info, _) ->
+        info.state == WorkInfo.State.RUNNING || info.state == WorkInfo.State.ENQUEUED
+    }
+
+    private fun confirmDownloadPhishing() {
+        if (isBusy()) return
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.protection_phishing_confirm_title)
+            .setMessage(R.string.protection_phishing_confirm_message)
+            .setPositiveButton(R.string.protection_download) { _, _ ->
+                binding.statusText.text = getString(R.string.protection_downloading_phishing)
+                ProtectionScheduler.downloadPhishingNow(requireContext())
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmUpdatePhishing() {
+        if (isBusy()) return
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.protection_phishing_update_confirm_title)
+            .setMessage(R.string.protection_phishing_update_confirm_message)
+            .setPositiveButton(R.string.protection_download) { _, _ ->
+                binding.statusText.text = getString(R.string.protection_downloading_phishing)
+                ProtectionScheduler.downloadPhishingNow(requireContext())
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmRemovePhishing() {
+        if (isBusy()) return
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.protection_phishing_remove_title)
+            .setMessage(R.string.protection_phishing_remove_message)
+            .setPositiveButton(R.string.protection_remove_download) { _, _ ->
+                val app = requireContext().applicationContext
+                viewLifecycleOwner.lifecycleScope.launch {
+                    withContext(Dispatchers.IO) {
+                        ThreatUpdater(app).removePhishing()
+                    }
+                    if (isAdded) {
+                        Toast.makeText(
+                            requireContext(),
+                            R.string.protection_phishing_removed,
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                    refreshAsync()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     override fun onDestroyView() {

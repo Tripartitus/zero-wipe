@@ -1,0 +1,22 @@
+*.iml
+.gradle/
+.kotlin/
+/local.properties
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+app/build/
+shell/build/
+dist/
+root/build/
+
+# Keep local signing keys and native build output out of the public source tree.
+*.keystore
+*.jks
+*.pem
+local.properties
+root/src/main/jniLibs/

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="teal_900">#0B3B36</color>
+    <color name="teal_700">#0F766E</color>
+    <color name="teal_600">#0D9488</color>
+    <color name="teal_100">#CCFBF1</color>
+    <color name="teal_50">#F0FDFA</color>
+    <color name="ink">#16211F</color>
+    <color name="ink_muted">#5B6B68</color>
+    <color name="line">#D9E3E0</color>
+    <color name="white">#FFFFFF</color>
+
+    <!-- Light theme. The night values are in values-night/colors.xml. -->
+    <color name="zw_primary">#0F766E</color>
+    <color name="zw_on_primary">#FFFFFF</color>
+    <color name="zw_primary_container">#CCFBF1</color>
+    <color name="zw_on_primary_container">#0B3B36</color>
+    <color name="zw_secondary">#0F766E</color>
+    <color name="zw_on_secondary">#FFFFFF</color>
+    <color name="zw_surface">#FFFFFF</color>
+    <color name="zw_on_surface">#16211F</color>
+    <color name="zw_surface_variant">#F0FDFA</color>
+    <color name="zw_on_surface_variant">#5B6B68</color>
+    <color name="zw_outline">#D9E3E0</color>
+    <color name="zw_telemetry">#A85B00</color>
+    <color name="zw_background">#FFFFFF</color>
+    <color name="zw_status_bar">#FFFFFF</color>
+    <color name="zw_navigation_bar">#FFFFFF</color>
+</resources>

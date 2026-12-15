@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Maximum height of the scrolling warning area in the root run dialog. -->
+    <dimen name="root_confirm_warning_max_height">200dp</dimen>
+    <dimen name="root_confirm_warning_min_height">48dp</dimen>
+    <dimen name="root_confirm_screen_margin">24dp</dimen>
+</resources>

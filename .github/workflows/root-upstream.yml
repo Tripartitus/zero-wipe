@@ -1,0 +1,25 @@
+name: Root upstream check
+
+on:
+  push:
+  schedule:
+    # Every Monday at 06:00 UTC.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ghostlock:
+    name: Compare with GhostLock
+    runs-on: ubuntu-latest
+    # A miss here must not block the build jobs.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run the upstream check
+        run: python3 tools/check_ghostlock_upstream.py

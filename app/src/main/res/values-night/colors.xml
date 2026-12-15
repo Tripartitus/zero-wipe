@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="zw_primary">#5EEAD4</color>
+    <color name="zw_on_primary">#003731</color>
+    <color name="zw_primary_container">#0B3B36</color>
+    <color name="zw_on_primary_container">#CCFBF1</color>
+    <color name="zw_secondary">#5EEAD4</color>
+    <color name="zw_on_secondary">#003731</color>
+    <color name="zw_surface">#101413</color>
+    <color name="zw_on_surface">#E6EFEC</color>
+    <color name="zw_surface_variant">#1B2422</color>
+    <color name="zw_on_surface_variant">#B8C7C3</color>
+    <color name="zw_outline">#3A4A46</color>
+    <color name="zw_telemetry">#FFB74D</color>
+    <color name="zw_background">#101413</color>
+    <color name="zw_status_bar">#101413</color>
+    <color name="zw_navigation_bar">#101413</color>
+</resources>

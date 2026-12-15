@@ -1,0 +1,87 @@
+name: Root native build
+
+on:
+  push:
+    paths:
+      - 'root/**'
+      - 'tools/build_root_native.sh'
+      - 'app/build.gradle.kts'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - '.github/workflows/root-native.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-and-apk:
+    name: Rebuild GhostLock native and test the APK
+    runs-on: ubuntu-latest
+    env:
+      ZW_NDK_VERSION: '27.2.12479018'
+      ZW_RUST_VERSION: '1.100.1'
+      ZW_ANDROID_PLATFORM: 'android-35'
+      ZW_BUILD_TOOLS: '35.0.0'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - uses: android-actions/setup-android@v4
+        with:
+          # The legacy 'tools' SDK package was removed upstream; the pinned
+          # platform, build-tools and NDK are installed in the next step.
+          packages: platform-tools
+
+      - name: Install pinned Android SDK and NDK
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          set +o pipefail
+          yes | sdkmanager --install \
+            "platforms;${ZW_ANDROID_PLATFORM}" \
+            "build-tools;${ZW_BUILD_TOOLS}" \
+            "ndk;${ZW_NDK_VERSION}"
+          set -o pipefail
+          cat "$SDK/ndk/${ZW_NDK_VERSION}/source.properties"
+
+      - name: Install pinned Rust and the arm64 Android target
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
+            sh -s -- -y --default-toolchain "${ZW_RUST_VERSION}" --profile minimal --no-modify-path
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          "$HOME/.cargo/bin/rustc" --version
+          "$HOME/.cargo/bin/rustup" target add aarch64-linux-android --toolchain "${ZW_RUST_VERSION}"
+          "$HOME/.cargo/bin/rustup" target list --installed
+
+      - name: Build GhostLock native from scratch
+        run: |
+          ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/${ZW_NDK_VERSION}" \
+            ./tools/build_root_native.sh
+
+      - name: Run unit tests and build the APK
+        run: |
+          gradle :root:testDebugUnitTest :shell:testDebugUnitTest \
+            :app:testDebugUnitTest :app:assembleDebug --no-daemon
+
+      - name: Check the APK payload
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          unzip -l "$APK" | grep -E \
+            'lib/arm64-v8a/libghostlock(32)?\.so|assets/ghostlock_duchamp\.json|assets/third_party_notices\.txt'
+          sha256sum "$APK"
+          stat -c '%s bytes' "$APK"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zero-wipe-4.5-bootloader-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk

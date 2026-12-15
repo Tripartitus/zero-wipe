@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "profiles": [
+    {
+      "id": "duchamp-g6ab8c9a86a33",
+      "name": "POCO X6 Pro 5G",
+      "codename": "duchamp",
+      "model": "2311DRK48G",
+      "kernel": "6.1.138-android14-11-g6ab8c9a86a33-ab14396278",
+      "patch": ""
+    }
+  ]
+}

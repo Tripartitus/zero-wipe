@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ZeroWipe" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/zw_primary</item>
+        <item name="colorOnPrimary">@color/zw_on_primary</item>
+        <item name="colorPrimaryContainer">@color/zw_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/zw_on_primary_container</item>
+        <item name="colorSecondary">@color/zw_secondary</item>
+        <item name="colorOnSecondary">@color/zw_on_secondary</item>
+        <item name="colorSurface">@color/zw_surface</item>
+        <item name="colorOnSurface">@color/zw_on_surface</item>
+        <item name="colorSurfaceVariant">@color/zw_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/zw_on_surface_variant</item>
+        <item name="colorOutline">@color/zw_outline</item>
+        <item name="android:colorBackground">@color/zw_background</item>
+        <item name="android:statusBarColor">@color/zw_status_bar</item>
+        <item name="android:windowLightStatusBar">@bool/zw_light_status_bar</item>
+        <item name="android:navigationBarColor">@color/zw_navigation_bar</item>
+        <item name="android:windowLightNavigationBar">@bool/zw_light_navigation_bar</item>
+    </style>
+</resources>

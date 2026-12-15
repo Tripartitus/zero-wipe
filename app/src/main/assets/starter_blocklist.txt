@@ -1,0 +1,34 @@
+# ZeroWipe starter blocklist.
+# A small local set so the first scan has something to check.
+# The online lists replace it with a much larger set.
+# These entries are ad and tracking domains. They are facts, not copied code.
+applovin.com
+unityads.unity3d.com
+mopub.com
+inmobi.com
+startapp.com
+tapjoy.com
+chartboost.com
+vungle.com
+adcolony.com
+ironsrc.com
+supersonicads.com
+googleadservices.com
+doubleclick.net
+adservice.google.com
+adnxs.com
+adsrvr.org
+criteo.com
+taboola.com
+outbrain.com
+pubmatic.com
+rubiconproject.com
+smartadserver.com
+yieldmo.com
+amazon-adsystem.com
+moatads.com
+scorecardresearch.com
+quantserve.com
+krxd.net
+demdex.net
+everesttech.net

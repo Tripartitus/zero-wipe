@@ -1,0 +1,98 @@
+# ZeroWipe
+
+ZeroWipe is an Android app that clears app caches and overwrites free storage
+with zeros. It can also clean app data through its own tools and has an
+advanced bootloader screen for one supported POCO X6 Pro 5G (duchamp) build.
+It does not flash partitions and has no reboot code.
+
+## What the app does
+
+- Clears app caches as far as Android allows without root, root shell, ADB or
+  Shizuku.
+- Overwrites all free storage with zeros, then deletes the fill files. The
+  number of passes is a setting.
+- Shows cache sizes and extra clean-up tools in Settings.
+- On the supported POCO X6 Pro 5G with the exact kernel
+  `6.1.138-android14-11-g6ab8c9a86a33-ab14396278`, **Settings → Bootloader
+  unlock (advanced)** has three steps:
+  1. Verify the model and kernel, then make a read-only backup of `lk_a` and
+     `lk_b` with SHA-256 records.
+  2. Optional web-tool route for a small upload copy and a strict check of the
+     returned file.
+  3. Patch the two verified backups **on the phone**: replace Xiaomi's public
+     key modulus with ZeroWipe's recorded public key, apply an optional
+     lkpatcher-style hex search/replace list (first match only, same length,
+     no re-sign), and add the lk-unlock cert2 hash override. Only the exact
+     recorded result SHA-256 values are accepted. Before writing, the screen
+     shows the result hashes. A write needs a checked box, the typed word
+     `WRITE`, and the root confirmation. The app writes `lk_a` and `lk_b`,
+     re-reads both and compares the hashes, and stops on any mismatch.
+     **Restore original bootloader from backup** writes the two original
+     backups back and checks their hashes.
+- The app only contains the public key needed for the override. It does not
+  contain a private key, a ready-made patched image or a backup.
+
+### Bootloader warning
+
+**A wrong bootloader write can stop the phone from booting.** A failed write
+may not be repairable at home. Only the app's verified backups are accepted
+for patching and only the exact recorded result hashes are accepted for a
+write. The final fastboot unlock signature step is not done by this app; it
+must run in the same fastboot session from another computer or a second phone
+with OTG. Do not use the bootloader screen unless you accept the risk.
+
+## Build
+
+Requirements:
+
+- JDK 17
+- Android SDK platform `android-35`, build-tools `35.0.0`
+- Android NDK `27.2.12479018` and Rust `1.100.1` with the
+  `aarch64-linux-android` target for the GhostLock native payload
+- Gradle 8.9 (or use the included Gradle wrapper)
+
+Set `ANDROID_HOME` (or `sdk.dir` in `local.properties`) to your Android SDK.
+Build the native payload from scratch:
+
+```sh
+ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018" ./tools/build_root_native.sh
+```
+
+Run the unit tests and build the debug APK:
+
+```sh
+./gradlew :root:testDebugUnitTest :shell:testDebugUnitTest \
+  :app:testDebugUnitTest :app:assembleDebug --no-daemon
+```
+
+The debug APK is at `app/build/outputs/apk/debug/app-debug.apk`.
+
+Debug builds use the local debug signing key. No keystore or private key is in
+this repository. For a private build signed with your own debug key, set
+`ZW_DEBUG_KEYSTORE` to a keystore path outside the source tree (and optionally
+`ZW_DEBUG_STORE_PASSWORD`, `ZW_DEBUG_KEY_ALIAS`, `ZW_DEBUG_KEY_PASSWORD`).
+The bootloader patch test that checks the two real verified backups is skipped
+when the backup fixtures are absent, because backups are never committed to a
+public repository. Set `ZW_BACKUP_DIR` to a private folder with `lk_a.img` and
+`lk_b.img` to run it.
+
+## Licence
+
+ZeroWipe is free software: you can redistribute it and/or modify it under the
+terms of the **GNU Affero General Public License, version 3 or later**
+(AGPL-3.0-or-later). See [LICENSE](LICENSE). The app combines AGPL-3.0 and
+GPL-3.0-or-later code; the combined work is distributed under AGPL-3.0-or-later.
+
+Third-party credits, notices and licence links are in [NOTICE](NOTICE), the
+`LICENSES/` folder and `app/src/main/assets/third_party_notices.txt`. Ported
+native files keep their upstream headers and notices.
+
+## Credits
+
+Credit: **Cabelotus** — idea, testing and support.
+Support the work: <https://buymeacoffee.com/cabelotus>
+
+ZeroWipe uses or ports code and designs from lk-unlock (AGPL-3.0), liblk
+(GPL-3.0-or-later), lkpatcher (GPL-3.0-or-later), GhostLock / sesame-root
+(Apache-2.0), Kadb (Apache-2.0), Okio (Apache-2.0) and Shizuku-API (MIT).
+Full details are in [NOTICE](NOTICE).

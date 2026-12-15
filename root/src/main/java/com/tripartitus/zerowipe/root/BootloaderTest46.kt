@@ -55,7 +55,7 @@ object BootloaderTest46 {
     const val UNKNOWN = "unknown"
     const val WRITE_ENABLED = false
     const val WRITE_LOCK_NOTE =
-        "Writing is turned off in this build until the patched file is checked."
+        "Writing is turned off until the patched file is checked."
 
     val FILE_NAMES: List<String> = listOf(
         NAME_A_ORIGINAL,

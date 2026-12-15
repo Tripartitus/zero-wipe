@@ -49,7 +49,7 @@ class Bootloader46Test {
         assertFalse(BootloaderTest46.writeConfirmAllowed("write", true))
         assertFalse(BootloaderTest46.writeConfirmAllowed("RESTORE", true))
         assertEquals(
-            "Writing is turned off in this build until the patched file is checked.",
+            "Writing is turned off until the patched file is checked.",
             BootloaderTest46.WRITE_LOCK_NOTE,
         )
         assertTrue(

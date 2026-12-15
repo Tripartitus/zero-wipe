@@ -66,6 +66,7 @@ class BootloaderWriteLayoutTest {
         val folder = root.findViewById<TextView>(R.id.bootloaderTestFolderPath).text.toString()
         assertEquals("Android/data/com.tripartitus.zerowipe/files/bootloader-test/", folder)
         val lockNote = root.findViewById<TextView>(R.id.bootloaderWriteButtonNote).text.toString()
+        assertTrue(lockNote.contains("Writing is turned off until the patched file is checked"))
         assertTrue(lockNote.contains(BootloaderTest46.WRITE_LOCK_NOTE))
         val restoreNote = root.findViewById<TextView>(R.id.bootloaderWriteRestoreNote).text.toString()
         assertTrue(restoreNote.contains("turned off"))
@@ -83,7 +84,7 @@ class BootloaderWriteLayoutTest {
         )
         assertTrue(
             res.getString(R.string.bootloader_write_button_note)
-                .contains("Writing is turned off in this build until the patched file is checked"),
+                .contains("Writing is turned off until the patched file is checked"),
         )
         assertTrue(
             res.getString(R.string.bootloader_write_restore_note).contains("turned off"),

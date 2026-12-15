@@ -587,7 +587,7 @@ The scan only reads. It never deletes files and never runs pm clear.</string>
     <string name="bootloader_test_no_share">No test files to share yet. Tap Test patch on the phone first.</string>
     <string name="bootloader_test_share_failed">Could not open the share sheet: %1$s</string>
     <string name="bootloader_write_button">Write patched bootloader</string>
-    <string name="bootloader_write_button_note">Writing is turned off in this build until the patched file is checked. This build is test only.</string>
+    <string name="bootloader_write_button_note">Writing is turned off until the patched file is checked. This build is test only.</string>
     <string name="bootloader_write_restore_button">Restore original bootloader from backup</string>
     <string name="bootloader_write_restore_note">Restore is also turned off in this test-only build. Nothing is written to lk_a or lk_b.</string>
     <string name="bootloader_write_backup_untouched">The original backups in files/bootloader/ stay untouched.</string>

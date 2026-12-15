@@ -10,10 +10,10 @@
       "reason": "phishing domain",
       "date": "2026-12-15",
       "sourceUrl": "https://hole.cert.pl/domains/v2/domains.txt",
-      "compressedBytes": 885682,
-      "uncompressedBytes": 2784054,
-      "entries": 131747,
-      "sha256": "5004920628fb6d9bbf3fe12ea35d8f3edb31826118f468d571a62870979f67a6",
+      "compressedBytes": 885675,
+      "uncompressedBytes": 2784038,
+      "entries": 131746,
+      "sha256": "017c91d403df92a34ce9a0e64d020bc7371ba9fcabef2da4280c894d2cdf19ab",
       "licence": "CERT Polska Warning List, NASK-PIB. Use for any purpose including commercial, without warranty. Attribution is not required."
     },
     {

@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
@@ -22,124 +23,165 @@ class BootloaderPatchLayoutTest {
 
     private fun context(): Context = ApplicationProvider.getApplicationContext()
 
-    @Test
-    fun stepTwoUsesTheExactWordsForTheLiveWebPage() {
-        val string = context().resources
-        assertEquals("Step 2: Patch the file", string.getString(R.string.bootloader_patch_title))
-        assertEquals(
-            "ZeroWipe saved a copy of your bootloader file. Now the web tool must change it. " +
-                "After the change, your phone will trust your own key instead of Xiaomi's key.",
-            string.getString(R.string.bootloader_patch_warning),
-        )
-        assertEquals(
-            "The file leaves your phone. It goes to the web tool page. It holds no personal data.",
-            string.getString(R.string.bootloader_patch_info),
-        )
-        val stepTexts = listOf(
-            "Tap Open the web tool. Your browser opens the page.",
-            "Tap Browse. Pick the small file ZeroWipe saved. " +
-                "Check the name, the size and the hash on this screen.",
-            "Tap Upload LK. Wait for the log to say the file uploaded.",
-            "Tap Unlock Fastboot. Wait for the log to say it is done.",
-            "Tap Download LK. The browser saves the new file in Downloads.",
-            "Come back to ZeroWipe. Tap I have the patched file.",
-        )
-        val expectedSteps = stepTexts.mapIndexed { index, text -> "${index + 1}. $text" }
-            .joinToString("\n")
-        assertEquals(expectedSteps, string.getString(R.string.bootloader_patch_steps))
-        assertFalse(string.getString(R.string.bootloader_patch_steps).contains("Spoof Lock State"))
-        assertEquals(
-            "Spoof Lock State is on the page but it is not ready yet. It says coming soon. Skip it.",
-            string.getString(R.string.bootloader_patch_spoof_note),
-        )
-        assertEquals(
-            "Do not upload the second slot file. Step 3 patches the verified backups " +
-                "on the phone and does not use Step 2 output.",
-            string.getString(R.string.bootloader_patch_do_not_upload),
-        )
-        assertEquals(
-            "If the page shows an error, stop. Send the log text to me.",
-            string.getString(R.string.bootloader_patch_error_stop),
-        )
-        assertEquals("What can go wrong", string.getString(R.string.bootloader_patch_risk_title))
-        assertEquals(
-            "A wrong file can stop the phone from booting.",
-            string.getString(R.string.bootloader_patch_risk),
-        )
-        assertEquals("Open the web tool", string.getString(R.string.bootloader_open_web_tool))
-        assertEquals(
-            "I have the patched file",
-            string.getString(R.string.bootloader_have_patched_file),
-        )
-        assertEquals("File looks right", string.getString(R.string.bootloader_patch_ok))
-        assertEquals(
-            "This file is not right. Nothing was written.",
-            string.getString(R.string.bootloader_patch_fail),
-        )
-        assertEquals(
-            "Step 2 done. Step 3 is below.",
-            string.getString(R.string.bootloader_patch_next_later),
-        )
-        assertEquals(
-            "Saved the 16,777,216-byte ready file and patch.txt in files/bootloader/patched/.",
-            string.getString(R.string.bootloader_patch_saved),
-        )
-        assertEquals(
-            "Ready file: %1\$s (%2\$d bytes), padded with zeros.",
-            string.getString(R.string.bootloader_patch_ready_size),
-        )
-        assertEquals(
-            "This small copy has the zero bytes removed from the end. " +
-                "The backup files on your phone are not changed.",
-            string.getString(R.string.bootloader_upload_note),
-        )
-        assertEquals(
-            "This is the full backup file. Do not upload this file.",
-            string.getString(R.string.bootloader_patch_source_ready),
-        )
-        assertEquals(
-            "Active slot file (%1\$s)",
-            string.getString(R.string.bootloader_patch_source_title),
-        )
-        assertEquals(
-            "File to upload in the web tool",
-            string.getString(R.string.bootloader_upload_title),
-        )
-        assertTrue(string.getString(R.string.bootloader_upload_waiting).contains("upload copy"))
+    private fun themed(): Context = ContextThemeWrapper(context(), R.style.Theme_ZeroWipe)
+
+    private fun isInside(view: View, ancestor: View): Boolean {
+        var current = view.parent
+        while (current != null) {
+            if (current === ancestor) return true
+            current = current.parent
+        }
+        return false
+    }
+
+    private fun collectText(view: View, out: MutableList<String>) {
+        if (view is TextView) out += view.text?.toString().orEmpty()
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) {
+                collectText(view.getChildAt(index), out)
+            }
+        }
     }
 
     @Test
-    fun stepTwoCardIsHiddenUntilTheBackupVerifies() {
-        val context = ContextThemeWrapper(context(), R.style.Theme_ZeroWipe)
-        val root = LayoutInflater.from(context).inflate(R.layout.activity_bootloader, null)
-        assertNotNull(root.findViewById(R.id.bootloaderSlotText))
+    fun stepTwoIsTheInAppPhonePatchAndHasNoWebsiteSteps() {
+        val res = context().resources
+        assertEquals("Step 2: Patch on the phone", res.getString(R.string.bootloader_patch_title))
+        val warning = res.getString(R.string.bootloader_patch_warning)
+        assertTrue(warning.contains("main patch step"))
+        assertTrue(warning.contains("lk-unlock v2.0"))
+        assertTrue(warning.contains("does not write lk_a or lk_b"))
+        assertTrue(warning.contains("Step 3 writing stays turned off"))
+
+        val info = res.getString(R.string.bootloader_patch_info)
+        assertTrue(info.contains("lk_a-original.img"))
+        assertTrue(info.contains("lk_b-patched.img"))
+        assertTrue(info.contains("Android/data/com.tripartitus.zerowipe/files/bootloader-test/"))
+        assertTrue(info.contains("does not ask for root"))
+        assertTrue(info.contains("original backups are never changed"))
+
+        assertEquals("Patch on the phone", res.getString(R.string.bootloader_write_patch_button))
+        val note = res.getString(R.string.bootloader_write_patch_note)
+        assertTrue(note.contains("No root and no partition write"))
+        assertTrue(note.contains("Share files sends the four images and the log to another app"))
+
+        val shareNote = res.getString(R.string.bootloader_test_share_note)
+        assertTrue(shareNote.contains("Share files sends the four images and the log to another app"))
+        assertTrue(shareNote.contains("does not copy them to Downloads"))
+        assertTrue(shareNote.contains("Android/data/com.tripartitus.zerowipe/files/bootloader-test/"))
+        val folderNote = res.getString(R.string.bootloader_test_folder_note)
+        assertTrue(folderNote.contains("Android/data/com.tripartitus.zerowipe/files/bootloader-test/"))
+        assertEquals("Patched files folder", res.getString(R.string.bootloader_test_folder_title))
+        assertTrue(res.getString(R.string.bootloader_test_no_share).contains("Patch on the phone"))
+        assertEquals("Step 3: Write the patched bootloader", res.getString(R.string.bootloader_write_title))
+
+        val root = LayoutInflater.from(themed()).inflate(R.layout.activity_bootloader, null)
+        val allText = ArrayList<String>()
+        collectText(root, allText)
+        val layoutText = allText.joinToString("\n").lowercase()
+        for (blocked in listOf(
+            "web tool",
+            "upload lk",
+            "upload the",
+            "i have the patched file",
+            "tap browse",
+            "spoof lock state",
+            "unlock fastboot",
+            "open the web",
+        )) {
+            assertFalse("screen text must not mention: $blocked", layoutText.contains(blocked))
+        }
+        for (oldId in listOf(
+            "bootloaderOpenWebButton",
+            "bootloaderPickPatchButton",
+            "bootloaderUploadName",
+            "bootloaderUploadSize",
+            "bootloaderUploadSha",
+            "bootloaderUploadNote",
+            "bootloaderPatchSteps",
+            "bootloaderPatchSpoofNote",
+            "bootloaderPatchOfflineNote",
+            "bootloaderPatchStatus",
+            "bootloaderPatchDetail",
+        )) {
+            assertEquals("old view must be gone: $oldId", 0, res.getIdentifier(oldId, "id", context().packageName))
+        }
+        for (oldString in listOf(
+            "bootloader_open_web_tool",
+            "bootloader_have_patched_file",
+            "bootloader_patch_steps",
+            "bootloader_patch_spoof_note",
+            "bootloader_patch_do_not_upload",
+            "bootloader_patch_error_stop",
+            "bootloader_patch_risk_title",
+            "bootloader_patch_risk",
+            "bootloader_patch_offline_note",
+            "bootloader_upload_title",
+            "bootloader_upload_note",
+            "bootloader_upload_waiting",
+            "bootloader_patch_next_later",
+            "bootloader_patch_saved",
+        )) {
+            assertEquals("old string must be gone: $oldString", 0, res.getIdentifier(oldString, "string", context().packageName))
+        }
+    }
+
+    @Test
+    fun stepTwoCardStartsHiddenAndHasTheMainPatchControls() {
+        val root = LayoutInflater.from(themed()).inflate(R.layout.activity_bootloader, null)
         val card = root.findViewById<View>(R.id.bootloaderPatchCard)
         assertNotNull(card)
         assertEquals(View.GONE, card.visibility)
-        val open = root.findViewById<Button>(R.id.bootloaderOpenWebButton)
-        val pick = root.findViewById<Button>(R.id.bootloaderPickPatchButton)
-        assertEquals("Open the web tool", open.text.toString())
-        assertEquals("I have the patched file", pick.text.toString())
-        assertEquals(false, open.isEnabled)
-        assertEquals(false, pick.isEnabled)
-        assertNotNull(root.findViewById(R.id.bootloaderPatchSourceName))
-        assertNotNull(root.findViewById(R.id.bootloaderPatchSourceSha))
-        assertNotNull(root.findViewById(R.id.bootloaderPatchStatus))
-        assertNotNull(root.findViewById(R.id.bootloaderPatchDetail))
-        assertNotNull(root.findViewById(R.id.bootloaderUploadName))
-        assertNotNull(root.findViewById(R.id.bootloaderUploadSize))
-        assertNotNull(root.findViewById(R.id.bootloaderUploadSha))
-        assertNotNull(root.findViewById(R.id.bootloaderUploadNote))
-        assertNotNull(root.findViewById(R.id.bootloaderPatchSpoofNote))
-        val uploadName = root.findViewById<TextView>(R.id.bootloaderUploadName)
-        val uploadSize = root.findViewById<TextView>(R.id.bootloaderUploadSize)
-        val uploadSha = root.findViewById<TextView>(R.id.bootloaderUploadSha)
-        assertEquals("Unknown", uploadName.text.toString())
-        assertEquals("Unknown", uploadSize.text.toString())
-        assertEquals("Unknown", uploadSha.text.toString())
+        val patch = root.findViewById<Button>(R.id.bootloaderWritePatchButton)
+        assertEquals("Patch on the phone", patch.text.toString())
+        assertFalse(patch.isEnabled)
+        val copy = root.findViewById<Button>(R.id.bootloaderTestCopyButton)
+        val share = root.findViewById<Button>(R.id.bootloaderTestShareButton)
+        assertEquals("Copy summary", copy.text.toString())
+        assertEquals("Share files", share.text.toString())
+        assertFalse(copy.isEnabled)
+        assertFalse(share.isEnabled)
         assertEquals(
-            "Spoof Lock State is on the page but it is not ready yet. It says coming soon. Skip it.",
-            root.findViewById<TextView>(R.id.bootloaderPatchSpoofNote).text.toString(),
+            "Android/data/com.tripartitus.zerowipe/files/bootloader-test/",
+            root.findViewById<TextView>(R.id.bootloaderTestFolderPath).text.toString(),
         )
+        assertNotNull(root.findViewById<TextView>(R.id.bootloaderWriteStatus))
+        assertNotNull(root.findViewById<TextView>(R.id.bootloaderWriteDetail))
+        assertNotNull(root.findViewById<TextView>(R.id.bootloaderWritePatchStatus))
+        assertTrue(isInside(patch, card))
+        assertTrue(isInside(copy, card))
+        assertTrue(isInside(share, card))
+    }
+
+    @Test
+    fun exportButtonSitsInStepOneBackupCardAndKeepsCopyPath() {
+        val root = LayoutInflater.from(themed()).inflate(R.layout.activity_bootloader, null)
+        val group = root.findViewById<View>(R.id.bootloaderFilesGroup)
+        assertNotNull(group)
+        assertEquals(View.GONE, group.visibility)
+
+        val export = root.findViewById<Button>(R.id.bootloaderExportButton)
+        assertNotNull(export)
+        assertEquals("Export a copy", export.text.toString())
+        assertFalse(export.isEnabled)
+        assertTrue("export button must be in the Step 1 backup files group", isInside(export, group))
+
+        val note = root.findViewById<TextView>(R.id.bootloaderExportNote)
+        val text = note.text.toString()
+        assertTrue(text.contains("Download/ZeroWipeBootloader/"))
+        assertTrue(text.contains("Android 10"))
+        assertTrue(text.contains("no new permission"))
+        assertTrue(text.contains("Copy path"))
+        assertTrue(isInside(note, group))
+
+        val status = root.findViewById<TextView>(R.id.bootloaderExportStatus)
+        assertNotNull(status)
+        assertEquals(View.GONE, status.visibility)
+        val copyA = root.findViewById<Button>(R.id.bootloaderCopyLkA)
+        val copyB = root.findViewById<Button>(R.id.bootloaderCopyLkB)
+        assertEquals("Copy path", copyA.text.toString())
+        assertEquals("Copy path", copyB.text.toString())
+        assertTrue(isInside(copyA, group))
+        assertTrue(isInside(copyB, group))
     }
 }

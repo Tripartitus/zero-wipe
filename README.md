@@ -15,20 +15,28 @@ It does not flash partitions and has no reboot code.
 - On the supported POCO X6 Pro 5G with the exact kernel
   `6.1.138-android14-11-g6ab8c9a86a33-ab14396278`, **Settings → Bootloader
   unlock (advanced)** has three steps:
-  1. Verify the model and kernel, then make a read-only backup of `lk_a` and
-     `lk_b` with SHA-256 records.
-  2. Optional web-tool route for a small upload copy and a strict check of the
-     returned file.
-  3. Patch the two verified backups **on the phone**: replace Xiaomi's public
-     key modulus with ZeroWipe's recorded public key, apply an optional
-     lkpatcher-style hex search/replace list (first match only, same length,
-     no re-sign), and add the lk-unlock cert2 hash override. Only the exact
-     recorded result SHA-256 values are accepted. Before writing, the screen
-     shows the result hashes. A write needs a checked box, the typed word
-     `WRITE`, and the root confirmation. The app writes `lk_a` and `lk_b`,
-     re-reads both and compares the hashes, and stops on any mismatch.
-     **Restore original bootloader from backup** writes the two original
-     backups back and checks their hashes.
+  1. **Back up.** Verify the model and kernel, then make a read-only backup of
+     `lk_a` and `lk_b` with SHA-256 records. After the backup verifies, **Copy
+     path** copies the app backup path, and **Export a copy** writes copies of
+     `lk_a.img` and `lk_b.img` to `Download/ZeroWipeBootloader/` without root
+     (Android 10 or later, via MediaStore, with no extra permission).
+  2. **Patch on the phone.** This is the main patch step. It patches the two
+     verified backups on the phone: replace Xiaomi's public key modulus with
+     ZeroWipe's recorded public key, apply an optional lkpatcher-style hex
+     search/replace list (first match only, same length, no re-sign), and add
+     the lk-unlock cert2 hash override (empty custom hex patch list). Only the
+     exact recorded result SHA-256 values are accepted. It saves four image
+     files (`lk_a-original.img`, `lk_b-original.img`, `lk_a-patched.img`,
+     `lk_b-patched.img`) and a log in
+     `Android/data/com.tripartitus.zerowipe/files/bootloader-test/`, with
+     **Copy summary** and **Share files**. **Share files** sends the four
+     images and the log to another app; it does not copy them to Downloads.
+     Step 2 does not ask for root and never writes `lk_a` or `lk_b`. There is
+     no website or upload step.
+  3. **Write the patched bootloader.** This step stays hard-locked in 4.8:
+     `BootloaderTest46.WRITE_ENABLED` is `false`, the Write and Restore
+     buttons are disabled with the lock note, and no write or restore path is
+     enabled. The app does not flash partitions and has no reboot code.
 - The app only contains the public key needed for the override. It does not
   contain a private key, a ready-made patched image or a backup.
 - **System protection** (v4.7) scans installed apps and APK files for risky
@@ -65,8 +73,8 @@ malware apps.** A list hit is not proof that an app is malware.
   shown in supported browsers and warns with the list name and reason. Android
   does not let ZeroWipe block browser pages itself; link checking is
   best-effort.
-- The bootloader step 3 screen and its write/restore lock are unchanged from
-  4.6: test only. This build does not enable bootloader writing or restoring.
+- The bootloader Step 3 card shows the write and restore lock and stays
+  disabled. This build does not enable bootloader writing or restoring.
 
 ### Bootloader warning
 

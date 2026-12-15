@@ -5,20 +5,14 @@
  */
 package com.tripartitus.zerowipe
 
-import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.content.SharedPreferences
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.DocumentsContract
-import android.provider.OpenableColumns
 import android.view.MenuItem
 import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContract
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
@@ -28,17 +22,12 @@ import com.tripartitus.zerowipe.databinding.ActivityBootloaderBinding
 import com.tripartitus.zerowipe.root.BackupCheck
 import com.tripartitus.zerowipe.root.BackupFileInfo
 import com.tripartitus.zerowipe.root.BootloaderBackup
-import com.tripartitus.zerowipe.root.BootloaderPatch
-import com.tripartitus.zerowipe.root.BootloaderPatchStore
-import com.tripartitus.zerowipe.root.BootloaderPatchedVerifier
 import com.tripartitus.zerowipe.root.BootloaderRunOutcome
 import com.tripartitus.zerowipe.root.BootloaderSlot
 import com.tripartitus.zerowipe.root.BootloaderTest46
 import com.tripartitus.zerowipe.root.BootloaderTestResult
 import com.tripartitus.zerowipe.root.BootloaderTestWriter
 import com.tripartitus.zerowipe.root.BootloaderUnlockGate
-import com.tripartitus.zerowipe.root.BootloaderUpload
-import com.tripartitus.zerowipe.root.PatchCheckResult
 import com.tripartitus.zerowipe.root.RootAnswer
 import com.tripartitus.zerowipe.root.RootEngine
 import com.tripartitus.zerowipe.root.RootLog
@@ -47,21 +36,19 @@ import com.tripartitus.zerowipe.root.RootProfiles
 import com.tripartitus.zerowipe.root.RootRunGate
 import com.tripartitus.zerowipe.root.RootStatus
 import com.tripartitus.zerowipe.root.RunGate
-import com.tripartitus.zerowipe.root.UploadCopyResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 import java.io.File
 
 /**
- * Bootloader unlock, advanced screen. Step 1: device check and a verified
- * read-only backup of lk_a and lk_b. Step 2: guide for the web tool and a
- * strict check of the picked patched file. Step 3 in ZeroWipe 4.6 is TEST
- * ONLY: it patches the two verified backups on the phone, saves four files
- * and a log in files/bootloader-test/ and never writes lk_a, lk_b or any
- * block device. The write and restore paths are hard-locked and no code in
- * this build asks for root in Step 3. Nothing here flashes or reboots.
+ * Bootloader unlock, advanced screen. Step 1: device check, a verified
+ * read-only backup of lk_a and lk_b, and an optional export to
+ * Download/ZeroWipeBootloader/. Step 2: patch the two verified backups on
+ * the phone, saving four image files and a log in files/bootloader-test/.
+ * Step 3: write the patched bootloader, hard-locked in 4.8: writing and
+ * restoring stay turned off and no code here asks for root in Step 2 or 3.
+ * Nothing here flashes or reboots.
  */
 class BootloaderActivity : AppCompatActivity() {
 
@@ -81,17 +68,12 @@ class BootloaderActivity : AppCompatActivity() {
     private var activePartition: String? = null
     private var loggedSlot: String? = null
 
-    private var patchChecking = false
-    private var patchOutcome: PatchOutcome? = null
-    private var uploadCopy: UploadCopyResult? = null
-    private var loggedUploadKey: String? = null
+    private var exporting = false
+    private var exportMessage: String? = null
+    private var exportOk = true
 
     private var testPatching = false
     private var testResult: BootloaderTestResult? = null
-
-    private val pickPatchedFile = registerForActivityResult(OpenDownloadsDocument()) { uri ->
-        if (uri != null) handlePickedFile(uri)
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -119,13 +101,12 @@ class BootloaderActivity : AppCompatActivity() {
         binding.bootloaderBackupButton.setOnClickListener { confirmBackup() }
         binding.bootloaderCopyLkA.setOnClickListener { copyPath("lk_a") }
         binding.bootloaderCopyLkB.setOnClickListener { copyPath("lk_b") }
-        binding.bootloaderOpenWebButton.setOnClickListener { openWebTool() }
-        binding.bootloaderPickPatchButton.setOnClickListener { choosePatchedFile() }
+        binding.bootloaderExportButton.setOnClickListener { exportBackup() }
         binding.bootloaderWritePatchButton.setOnClickListener { startTestPatch() }
         binding.bootloaderTestCopyButton.setOnClickListener { copyTestSummary() }
         binding.bootloaderTestShareButton.setOnClickListener { shareTestFiles() }
         // Hard lock: no click listener and the buttons stay disabled in this
-        // test-only build. There is no write or restore code path in 4.6.
+        // build. There is no write or restore code path in 4.8.
         binding.bootloaderWriteButton.isEnabled = false
         binding.bootloaderRestoreButton.isEnabled = false
         binding.bootloaderTestCopyButton.isEnabled = false
@@ -138,8 +119,6 @@ class BootloaderActivity : AppCompatActivity() {
         binding.bootloaderWritePatchStatus.isVisible = false
         binding.bootloaderRestoreStatus.text = ""
         binding.bootloaderRunText.text = ""
-        binding.bootloaderPatchStatus.text = ""
-        binding.bootloaderPatchDetail.text = ""
         binding.bootloaderPatchCard.isVisible = false
         renderFileRows(null)
         renderBackup(backupCheck)
@@ -186,9 +165,6 @@ class BootloaderActivity : AppCompatActivity() {
                 }
             }
             backupCheck = check
-            val upload = withContext(Dispatchers.IO) { prepareUploadCopy(check, partition) }
-            uploadCopy = upload
-            logUploadCopy(upload)
             renderDevice(status)
             renderSlot()
             renderBackup(check)
@@ -293,102 +269,51 @@ class BootloaderActivity : AppCompatActivity() {
                 binding.bootloaderNextStep.setTextColor(error)
             }
         }
-        renderPatchCard()
-        renderStep3()
+        renderExportStatus()
+        renderPatchStep()
+        renderWriteStep()
     }
 
-    private fun renderPatchCard() {
-        val verified = backupCheck as? BackupCheck.Verified
-        if (verified == null) {
+    private fun renderExportStatus() {
+        val view = binding.bootloaderExportStatus
+        val secondary = MaterialColors.getColor(
+            binding.root,
+            com.google.android.material.R.attr.colorOnSurfaceVariant,
+        )
+        if (exporting) {
+            view.isVisible = true
+            view.text = getString(R.string.bootloader_export_running)
+            view.setTextColor(secondary)
+            return
+        }
+        val message = exportMessage
+        if (message.isNullOrBlank()) {
+            view.isVisible = false
+            view.text = ""
+            return
+        }
+        val color = if (exportOk) {
+            MaterialColors.getColor(
+                binding.root,
+                com.google.android.material.R.attr.colorPrimary,
+            )
+        } else {
+            MaterialColors.getColor(
+                binding.root,
+                com.google.android.material.R.attr.colorError,
+            )
+        }
+        view.isVisible = true
+        view.text = message
+        view.setTextColor(color)
+    }
+
+    private fun renderPatchStep() {
+        if (backupCheck !is BackupCheck.Verified) {
             binding.bootloaderPatchCard.isVisible = false
             return
         }
         binding.bootloaderPatchCard.isVisible = true
-        val error = MaterialColors.getColor(
-            binding.root,
-            com.google.android.material.R.attr.colorError,
-        )
-        val secondary = MaterialColors.getColor(
-            binding.root,
-            com.google.android.material.R.attr.colorOnSurfaceVariant,
-        )
-        val partition = activePartition
-        val source = partition?.let { active ->
-            verified.files.firstOrNull { it.partition == active }
-        }
-        if (partition != null && source != null) {
-            binding.bootloaderPatchSlotText.text = getString(
-                R.string.bootloader_patch_source_title,
-                BootloaderSlot.suffixForPartition(partition).orEmpty(),
-            )
-            binding.bootloaderPatchSourceName.text = source.name
-            binding.bootloaderPatchSourceSha.text = source.sha256
-            binding.bootloaderPatchSourceNote.text =
-                getString(R.string.bootloader_patch_source_ready)
-            binding.bootloaderPatchSourceNote.setTextColor(secondary)
-        } else {
-            binding.bootloaderPatchSlotText.text =
-                getString(R.string.bootloader_patch_source_title_unknown)
-            binding.bootloaderPatchSourceName.text = getString(R.string.bootloader_patch_unknown)
-            binding.bootloaderPatchSourceSha.text = getString(R.string.bootloader_patch_unknown)
-            binding.bootloaderPatchSourceNote.text =
-                getString(R.string.bootloader_patch_source_unknown_slot)
-            binding.bootloaderPatchSourceNote.setTextColor(error)
-        }
-        renderUploadCopy(partition, source != null)
-        renderPatchResult()
-    }
-
-    private fun renderUploadCopy(partition: String?, sourceKnown: Boolean) {
-        val error = MaterialColors.getColor(
-            binding.root,
-            com.google.android.material.R.attr.colorError,
-        )
-        val secondary = MaterialColors.getColor(
-            binding.root,
-            com.google.android.material.R.attr.colorOnSurfaceVariant,
-        )
-        val unknown = getString(R.string.bootloader_patch_unknown)
-        if (partition == null || !sourceKnown) {
-            binding.bootloaderUploadName.text = unknown
-            binding.bootloaderUploadSize.text = unknown
-            binding.bootloaderUploadSha.text = unknown
-            binding.bootloaderUploadNote.text =
-                getString(R.string.bootloader_patch_source_unknown_slot)
-            binding.bootloaderUploadNote.setTextColor(error)
-            return
-        }
-        when (val upload = uploadCopy) {
-            is UploadCopyResult.Ready -> {
-                val info = upload.info
-                binding.bootloaderUploadName.text = info.name
-                binding.bootloaderUploadSize.text =
-                    getString(R.string.bootloader_file_size, formatBytes(info.size), info.size)
-                binding.bootloaderUploadSha.text = info.sha256
-                binding.bootloaderUploadNote.text = getString(R.string.bootloader_upload_note)
-                binding.bootloaderUploadNote.setTextColor(secondary)
-            }
-            is UploadCopyResult.Refused -> {
-                binding.bootloaderUploadName.text = unknown
-                binding.bootloaderUploadSize.text = unknown
-                binding.bootloaderUploadSha.text = unknown
-                binding.bootloaderUploadNote.text = upload.reason
-                binding.bootloaderUploadNote.setTextColor(error)
-            }
-            null -> {
-                binding.bootloaderUploadName.text = unknown
-                binding.bootloaderUploadSize.text = unknown
-                binding.bootloaderUploadSha.text = unknown
-                binding.bootloaderUploadNote.text =
-                    getString(R.string.bootloader_upload_waiting)
-                binding.bootloaderUploadNote.setTextColor(error)
-            }
-        }
-    }
-
-    private fun renderPatchResult() {
-        val status = binding.bootloaderPatchStatus
-        val detail = binding.bootloaderPatchDetail
         val primary = MaterialColors.getColor(
             binding.root,
             com.google.android.material.R.attr.colorPrimary,
@@ -401,68 +326,70 @@ class BootloaderActivity : AppCompatActivity() {
             binding.root,
             com.google.android.material.R.attr.colorOnSurfaceVariant,
         )
-        if (patchChecking) {
-            status.isVisible = true
-            status.text = getString(R.string.bootloader_patch_checking)
-            status.setTextColor(secondary)
-            detail.isVisible = false
-            detail.text = ""
-            return
-        }
-        val outcome = patchOutcome
-        if (outcome == null) {
-            status.isVisible = false
-            status.text = ""
-            detail.isVisible = false
-            detail.text = ""
-            return
-        }
-        if (outcome.readError != null) {
-            status.isVisible = true
-            status.text = getString(R.string.bootloader_patch_read_failed)
-            status.setTextColor(error)
-            detail.isVisible = true
-            detail.text = outcome.readError
-            detail.setTextColor(error)
-            return
-        }
-        val result = outcome.result
-        if (result == null) {
-            status.isVisible = false
-            status.text = ""
-            detail.isVisible = false
-            detail.text = ""
-            return
-        }
-        status.isVisible = true
-        detail.isVisible = true
-        if (result.ok) {
-            status.text = getString(R.string.bootloader_patch_ok)
-            status.setTextColor(primary)
-            detail.text = buildString {
-                append(
-                    getString(
-                        R.string.bootloader_patch_ready_size,
-                        formatBytes(result.paddedSize),
-                        result.paddedSize,
-                    ),
-                )
-                append("\n").append(getString(R.string.bootloader_sha_label))
-                append("\n").append(result.paddedSha256)
-                append("\n").append(getString(R.string.bootloader_patch_next_later))
-                if (outcome.saveError != null) {
-                    append("\n").append(outcome.saveError)
-                } else if (!outcome.savedPath.isNullOrBlank()) {
-                    append("\n").append(getString(R.string.bootloader_patch_saved))
-                }
-            }
-            detail.setTextColor(if (outcome.saveError != null) error else primary)
+        binding.bootloaderTestFolderPath.text = BootloaderTest46.folderDisplay(packageName)
+
+        val patchStatus = binding.bootloaderWritePatchStatus
+        if (testPatching) {
+            patchStatus.isVisible = true
+            patchStatus.text = getString(R.string.bootloader_write_patching)
+            patchStatus.setTextColor(secondary)
         } else {
-            status.text = getString(R.string.bootloader_patch_fail)
-            status.setTextColor(error)
-            detail.text = result.reason.orEmpty()
-            detail.setTextColor(error)
+            patchStatus.isVisible = false
+            patchStatus.text = ""
         }
+
+        val status = binding.bootloaderWriteStatus
+        val detail = binding.bootloaderWriteDetail
+        val result = testResult
+        when {
+            testPatching -> {
+                status.isVisible = true
+                status.text = getString(R.string.bootloader_write_patching)
+                status.setTextColor(secondary)
+                detail.isVisible = false
+                detail.text = ""
+            }
+            result == null -> {
+                status.isVisible = false
+                status.text = ""
+                detail.isVisible = false
+                detail.text = ""
+            }
+            else -> {
+                status.isVisible = true
+                val color = if (result.selfCheckOk) primary else error
+                status.setTextColor(color)
+                status.text = if (result.selfCheckOk) {
+                    getString(R.string.bootloader_test_ok)
+                } else {
+                    getString(R.string.bootloader_test_failed_share)
+                }
+                detail.isVisible = true
+                detail.text = result.summary
+                detail.setTextColor(if (result.selfCheckOk) secondary else error)
+            }
+        }
+        binding.bootloaderTestCopyButton.isEnabled = !testPatching &&
+            result != null && result.summary.isNotBlank()
+        binding.bootloaderTestShareButton.isEnabled = !testPatching &&
+            result != null && result.files.isNotEmpty()
+    }
+
+    private fun renderWriteStep() {
+        if (backupCheck !is BackupCheck.Verified) {
+            binding.bootloaderWriteCard.isVisible = false
+            return
+        }
+        binding.bootloaderWriteCard.isVisible = true
+        val secondary = MaterialColors.getColor(
+            binding.root,
+            com.google.android.material.R.attr.colorOnSurfaceVariant,
+        )
+        // Hard lock: writing and restoring are turned off in this build.
+        binding.bootloaderWriteButton.isEnabled = false
+        binding.bootloaderRestoreButton.isEnabled = false
+        binding.bootloaderRestoreStatus.text = ""
+        binding.bootloaderRestoreStatus.setTextColor(secondary)
     }
 
     private fun renderFileRows(files: List<BackupFileInfo>?) {
@@ -495,20 +422,14 @@ class BootloaderActivity : AppCompatActivity() {
 
     private fun updateButtons() {
         binding.bootloaderBackupButton.isEnabled = supported && !busy
+        binding.bootloaderExportButton.isEnabled =
+            backupCheck is BackupCheck.Verified && !busy && !exporting
         val patchAllowed = backupCheck is BackupCheck.Verified &&
-            activePartition != null &&
-            uploadCopy is UploadCopyResult.Ready &&
-            lastRunCleanupOk &&
-            !busy &&
-            !patchChecking
-        binding.bootloaderOpenWebButton.isEnabled = patchAllowed
-        binding.bootloaderPickPatchButton.isEnabled = patchAllowed
-        val step3Base = backupCheck is BackupCheck.Verified &&
             supported &&
             lastRunCleanupOk &&
             !busy &&
             !testPatching
-        binding.bootloaderWritePatchButton.isEnabled = step3Base && !patchChecking
+        binding.bootloaderWritePatchButton.isEnabled = patchAllowed
         // Hard lock: writing and restoring are turned off in this build.
         binding.bootloaderWriteButton.isEnabled = false
         binding.bootloaderRestoreButton.isEnabled = false
@@ -553,7 +474,9 @@ class BootloaderActivity : AppCompatActivity() {
     private fun startBackup(profile: RootProfile) {
         if (busy) return
         busy = true
-        patchOutcome = null
+        exportMessage = null
+        exportOk = true
+        renderExportStatus()
         updateButtons()
         lastRunCleanupOk = true
         binding.bootloaderRunText.text = getString(R.string.bootloader_run_running)
@@ -583,13 +506,8 @@ class BootloaderActivity : AppCompatActivity() {
             val check = withContext(Dispatchers.IO) {
                 finishBackup(stageDir, targetDir, profile, outcome, cleanupOk)
             }
-            val upload = withContext(Dispatchers.IO) {
-                prepareUploadCopy(check, activePartition)
-            }
             busy = false
             backupCheck = check
-            uploadCopy = upload
-            logUploadCopy(upload)
             binding.bootloaderRunText.text = buildString {
                 append(outcome)
                 when (check) {
@@ -617,44 +535,6 @@ class BootloaderActivity : AppCompatActivity() {
             renderBackup(check)
             updateButtons()
             renderLog()
-        }
-    }
-
-    private fun prepareUploadCopy(check: BackupCheck, partition: String?): UploadCopyResult? {
-        if (check !is BackupCheck.Verified || partition == null) return null
-        return BootloaderUpload.prepare(
-            dir = File(backupDir(), BootloaderPatch.UPLOAD_DIR_NAME),
-            activePartition = partition,
-            sourceFile = BootloaderBackup.imageFile(backupDir(), partition),
-        )
-    }
-
-    private fun logUploadCopy(upload: UploadCopyResult?) {
-        when (upload) {
-            null -> loggedUploadKey = null
-            is UploadCopyResult.Ready -> {
-                val info = upload.info
-                val key = "ok|${info.name}|${info.size}|${info.sha256}"
-                if (loggedUploadKey == key) return
-                loggedUploadKey = key
-                log.add(
-                    "upload",
-                    "Upload copy ${info.name}: ${info.size} bytes, " +
-                        "saved in files/bootloader/upload/.",
-                )
-                log.add("upload", "${info.name} SHA-256: ${info.sha256}")
-                log.add(
-                    "upload",
-                    "Real image size ${info.size} bytes. Removed ${info.removedZeros} zero bytes " +
-                        "after the LK image. lk_a and lk_b are not changed.",
-                )
-            }
-            is UploadCopyResult.Refused -> {
-                val key = "refused|${upload.reason}"
-                if (loggedUploadKey == key) return
-                loggedUploadKey = key
-                log.add("upload", "Cannot make the upload copy: ${upload.reason}", ok = false)
-            }
         }
     }
 
@@ -720,232 +600,34 @@ class BootloaderActivity : AppCompatActivity() {
         return check
     }
 
-    private fun openWebTool() {
-        if (busy || patchChecking) return
+    private fun exportBackup() {
+        if (busy || exporting) return
         if (backupCheck !is BackupCheck.Verified) return
-        if (activePartition == null) {
-            log.add("patch", "Cannot open the web tool: the active slot is unknown.", ok = false)
-            renderLog()
-            return
-        }
-        log.add("patch", "Opened the web tool: ${BootloaderSlot.WEB_TOOL_URL}")
-        renderLog()
-        runCatching {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BootloaderSlot.WEB_TOOL_URL)))
-        }.onFailure {
-            log.add("patch", "No browser app could open the web tool.", ok = false)
-            renderLog()
-        }
-    }
-
-    private fun choosePatchedFile() {
-        if (busy || patchChecking) return
-        if (backupCheck !is BackupCheck.Verified) return
-        if (activePartition == null) {
-            log.add("patch", "Cannot open the picker: the active slot is unknown.", ok = false)
-            renderLog()
-            return
-        }
-        runCatching { pickPatchedFile.launch(Unit) }.onFailure {
-            log.add("patch", "No file picker is available.", ok = false)
-            renderLog()
-        }
-    }
-
-    private fun handlePickedFile(uri: Uri) {
-        if (busy || patchChecking) return
-        if (backupCheck !is BackupCheck.Verified) return
-        val active = activePartition ?: return
-        patchChecking = true
-        patchOutcome = null
-        renderPatchResult()
+        exporting = true
+        exportMessage = null
+        renderExportStatus()
         updateButtons()
-        log.add("patch", "Picked a file. Running the five checks.")
+        log.add("export", "Export copy start: the two verified backup files.")
         renderLog()
         lifecycleScope.launch {
-            val outcome = withContext(Dispatchers.IO) {
-                runPatchCheck(uri, active)
+            val result = withContext(Dispatchers.IO) {
+                BootloaderBackupExport.export(this@BootloaderActivity, backupDir())
             }
-            patchChecking = false
-            patchOutcome = outcome
-            if (outcome.readError != null) {
-                log.add("patch check", "read: FAILED: ${outcome.readError}", ok = false)
-            } else {
-                val result = outcome.result
-                if (result != null) {
-                    for (line in result.checks) {
-                        log.add("patch check", "${line.kind}: ${line.log}", ok = line.ok)
-                    }
-                    if (result.ok) {
-                        log.add(
-                            "patch",
-                            "Ready file: ${result.paddedSize} bytes, SHA-256 ${result.paddedSha256}",
-                        )
-                        if (outcome.saveError == null) {
-                            log.add("patch", "Saved copy: ${outcome.savedPath.orEmpty()}")
-                            log.add(
-                                "patch",
-                                "Patch record saved: files/bootloader/${BootloaderPatch.DIR_NAME}/" +
-                                    BootloaderPatch.RECORD_NAME,
-                            )
-                        } else {
-                            log.add("patch", "Could not save: ${outcome.saveError}", ok = false)
-                        }
-                    } else {
-                        log.add("patch check", "result: refused; nothing was written", ok = false)
-                    }
-                }
+            exporting = false
+            result.onSuccess { folder ->
+                exportOk = true
+                exportMessage = getString(R.string.bootloader_export_ok, folder)
+                log.add("export", "Exported lk_a.img and lk_b.img to $folder")
+            }.onFailure { error ->
+                exportOk = false
+                val reason = error.message ?: "unknown error"
+                exportMessage = getString(R.string.bootloader_export_failed, reason)
+                log.add("export", "Export failed: $reason", ok = false)
             }
-            renderPatchResult()
+            renderBackup(backupCheck)
             updateButtons()
             renderLog()
         }
-    }
-
-    private fun runPatchCheck(uri: Uri, active: String): PatchOutcome {
-        return try {
-            val pickedName = queryDisplayName(uri)
-            val bytes = readPickedBytes(uri)
-            val other = BootloaderBackup.PARTITIONS.first { it != active }
-            val uploadFile = File(
-                File(backupDir(), BootloaderPatch.UPLOAD_DIR_NAME),
-                BootloaderUpload.nameFor(active),
-            )
-            val result = BootloaderPatchedVerifier.verify(
-                activePartition = active,
-                sourceFile = BootloaderBackup.imageFile(backupDir(), active),
-                otherFile = BootloaderBackup.imageFile(backupDir(), other),
-                uploadFile = uploadFile,
-                pickedName = pickedName,
-                picked = bytes,
-            )
-            if (!result.ok) return PatchOutcome(result = result)
-            val padded = BootloaderPatchedVerifier.padToRequiredSize(bytes)
-            val patchedDir = File(backupDir(), BootloaderPatch.DIR_NAME)
-            val saved = BootloaderPatchStore.saveAccepted(patchedDir, result, padded)
-            if (saved.isSuccess) {
-                val file = saved.getOrThrow()
-                PatchOutcome(
-                    result = result,
-                    savedPath = "files/bootloader/${BootloaderPatch.DIR_NAME}/${file.name}",
-                )
-            } else {
-                PatchOutcome(
-                    result = result,
-                    saveError = saved.exceptionOrNull()?.message
-                        ?: "Could not save the patched copy.",
-                )
-            }
-        } catch (e: Exception) {
-            PatchOutcome(readError = e.message ?: "The picked file could not be read.")
-        }
-    }
-
-    private fun queryDisplayName(uri: Uri): String {
-        val queried = runCatching {
-            val projection = arrayOf(OpenableColumns.DISPLAY_NAME)
-            contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (index >= 0) cursor.getString(index)?.trim().orEmpty() else ""
-                } else {
-                    ""
-                }
-            } ?: ""
-        }.getOrDefault("")
-        return queried.ifBlank {
-            uri.lastPathSegment?.substringAfterLast('/') ?: "lk-patched.img"
-        }
-    }
-
-    private fun readPickedBytes(uri: Uri): ByteArray {
-        val max = (BootloaderPatch.REQUIRED_SIZE + 1L).toInt()
-        val input = contentResolver.openInputStream(uri)
-            ?: error("Android did not open the picked file.")
-        input.use { stream ->
-            val out = ByteArrayOutputStream()
-            val buffer = ByteArray(64 * 1024)
-            var total = 0
-            while (total < max) {
-                val want = minOf(buffer.size, max - total)
-                val read = stream.read(buffer, 0, want)
-                if (read <= 0) break
-                out.write(buffer, 0, read)
-                total += read
-            }
-            return out.toByteArray()
-        }
-    }
-
-    private fun renderStep3() {
-        if (backupCheck !is BackupCheck.Verified) {
-            binding.bootloaderWriteCard.isVisible = false
-            return
-        }
-        binding.bootloaderWriteCard.isVisible = true
-        val primary = MaterialColors.getColor(
-            binding.root,
-            com.google.android.material.R.attr.colorPrimary,
-        )
-        val error = MaterialColors.getColor(
-            binding.root,
-            com.google.android.material.R.attr.colorError,
-        )
-        val secondary = MaterialColors.getColor(
-            binding.root,
-            com.google.android.material.R.attr.colorOnSurfaceVariant,
-        )
-        binding.bootloaderWriteButton.isEnabled = false
-        binding.bootloaderRestoreButton.isEnabled = false
-        binding.bootloaderRestoreStatus.text = ""
-        binding.bootloaderRestoreStatus.setTextColor(secondary)
-        binding.bootloaderTestFolderPath.text = BootloaderTest46.folderDisplay(packageName)
-
-        val patchStatus = binding.bootloaderWritePatchStatus
-        if (testPatching) {
-            patchStatus.isVisible = true
-            patchStatus.text = getString(R.string.bootloader_write_patching)
-            patchStatus.setTextColor(secondary)
-        } else {
-            patchStatus.isVisible = false
-            patchStatus.text = ""
-        }
-
-        val status = binding.bootloaderWriteStatus
-        val detail = binding.bootloaderWriteDetail
-        val result = testResult
-        when {
-            testPatching -> {
-                status.isVisible = true
-                status.text = getString(R.string.bootloader_write_patching)
-                status.setTextColor(secondary)
-                detail.isVisible = false
-                detail.text = ""
-            }
-            result == null -> {
-                status.isVisible = false
-                status.text = ""
-                detail.isVisible = false
-                detail.text = ""
-            }
-            else -> {
-                status.isVisible = true
-                val color = if (result.selfCheckOk) primary else error
-                status.setTextColor(color)
-                status.text = if (result.selfCheckOk) {
-                    getString(R.string.bootloader_test_ok)
-                } else {
-                    getString(R.string.bootloader_test_failed_share)
-                }
-                detail.isVisible = true
-                detail.text = result.summary
-                detail.setTextColor(if (result.selfCheckOk) secondary else error)
-            }
-        }
-        binding.bootloaderTestCopyButton.isEnabled = !testPatching &&
-            result != null && result.summary.isNotBlank()
-        binding.bootloaderTestShareButton.isEnabled = !testPatching &&
-            result != null && result.files.isNotEmpty()
     }
 
     private fun startTestPatch() {
@@ -956,17 +638,17 @@ class BootloaderActivity : AppCompatActivity() {
             return
         }
         if (!supported || !lastRunCleanupOk) {
-            log.add("test", "Step 3 is locked until the device check and cleanup pass.", ok = false)
+            log.add("test", "Step 2 is locked until the device check and cleanup pass.", ok = false)
             renderLog()
             return
         }
         testPatching = true
         testResult = null
         updateButtons()
-        renderStep3()
+        renderPatchStep()
         log.add(
             "test",
-            "Test patch start: read only the verified backups in files/bootloader/. " +
+            "Step 2 patch start: read only the verified backups in files/bootloader/. " +
                 "No root, no partition write.",
         )
         renderLog()
@@ -987,7 +669,7 @@ class BootloaderActivity : AppCompatActivity() {
                 )
             }
             updateButtons()
-            renderStep3()
+            renderPatchStep()
             renderLog()
         }
     }
@@ -1064,13 +746,6 @@ class BootloaderActivity : AppCompatActivity() {
     private fun backupDir(): File =
         File(getExternalFilesDir(null) ?: filesDir, BootloaderBackup.DIR_NAME)
 
-    private data class PatchOutcome(
-        val result: PatchCheckResult? = null,
-        val savedPath: String? = null,
-        val saveError: String? = null,
-        val readError: String? = null,
-    )
-
     private companion object {
         const val PREFS = "root_screen"
         const val KEY_LAST_KERNEL = "last_supported_kernel"
@@ -1078,20 +753,3 @@ class BootloaderActivity : AppCompatActivity() {
     }
 }
 
-/** Opens the system file picker at Downloads and returns the picked file URI. */
-private class OpenDownloadsDocument : ActivityResultContract<Unit, Uri?>() {
-    override fun createIntent(context: Context, input: Unit): Intent =
-        Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
-            putExtra(DocumentsContract.EXTRA_INITIAL_URI, DOWNLOADS_URI)
-        }
-
-    override fun parseResult(resultCode: Int, intent: Intent?): Uri? =
-        if (resultCode == Activity.RESULT_OK) intent?.data else null
-
-    private companion object {
-        val DOWNLOADS_URI: Uri =
-            Uri.parse("content://com.android.providers.downloads.documents/root/downloads")
-    }
-}

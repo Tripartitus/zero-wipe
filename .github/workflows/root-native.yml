@@ -4,8 +4,10 @@ on:
   push:
     paths:
       - 'root/**'
+      - 'app/**'
+      - 'threat-lists/**'
       - 'tools/build_root_native.sh'
-      - 'app/build.gradle.kts'
+      - 'tools/build_threat_lists.py'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - '.github/workflows/root-native.yml'
@@ -31,6 +33,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -40,6 +46,9 @@ jobs:
           # The legacy 'tools' SDK package was removed upstream; the pinned
           # platform, build-tools and NDK are installed in the next step.
           packages: platform-tools
+
+      - name: Verify signed threat-list assets
+        run: python3 tools/build_threat_lists.py --verify
 
       - name: Install pinned Android SDK and NDK
         run: |
@@ -77,11 +86,11 @@ jobs:
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
           unzip -l "$APK" | grep -E \
-            'lib/arm64-v8a/libghostlock(32)?\.so|assets/ghostlock_duchamp\.json|assets/third_party_notices\.txt'
+            'lib/arm64-v8a/libghostlock(32)?\.so|assets/ghostlock_duchamp\.json|assets/third_party_notices\.txt|assets/threat_lists/bundled\.json|assets/threat_lists/cert_polska\.txt\.gz\.bin|assets/threat_lists/scam_blocklist\.txt\.gz\.bin'
           sha256sum "$APK"
           stat -c '%s bytes' "$APK"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: zero-wipe-4.6-bootloader-debug-apk
+          name: zero-wipe-4.7-bootloader-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk

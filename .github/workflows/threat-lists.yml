@@ -1,0 +1,47 @@
+name: Threat list update
+
+on:
+  schedule:
+    # Daily at 03:17 UTC. The job keeps the current signed manifest if the
+    # signing key secret is not configured.
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    name: Fetch, sign and verify threat lists
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch, validate, compress and sign
+        env:
+          ZW_THREAT_SIGNING_KEY: ${{ secrets.ZW_THREAT_SIGNING_KEY }}
+        run: |
+          if [ -z "$ZW_THREAT_SIGNING_KEY" ]; then
+            echo "::warning::ZW_THREAT_SIGNING_KEY is not set; keeping the current signed manifest."
+            exit 0
+          fi
+          python3 tools/build_threat_lists.py
+          python3 tools/build_threat_lists.py --verify
+
+      - name: Commit changed threat-list assets
+        run: |
+          if git diff --quiet && git diff --cached --quiet; then
+            echo "No threat-list changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/threat_lists threat-lists
+          git commit -m "Update signed threat lists"
+          git push

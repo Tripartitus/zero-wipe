@@ -21,9 +21,9 @@ jobs:
 
       - name: Apply ZeroWipe 4.7 source changes
         run: |
-          curl -fsSL "https://tmpfiles.org/dl/1797375485.70f29cfd86082849/wpAvrAq9K4nB/zw-text.patch.xz" -o /tmp/zw-text.patch.xz
-          echo "977a58efa8e2d21d478c7db4c70458778710bfc390afc324a3dc4a8f31b42b9a  /tmp/zw-text.patch.xz" | sha256sum -c -
-          xz -dc /tmp/zw-text.patch.xz > /tmp/bootstrap.patch
+          curl -fsSL "https://tmpfiles.org/dl/1797375611.21aab92c1f2ebf76/wtAfrrq1UBGJ/zw-text2.patch.xz" -o /tmp/zw-text2.patch.xz
+          echo "849ab7d9f18afe83a9321fa9d4abdeadb28bf1c2c6d7ed047c2093004003f863  /tmp/zw-text2.patch.xz" | sha256sum -c -
+          xz -dc /tmp/zw-text2.patch.xz > /tmp/bootstrap.patch
           git apply --whitespace=nowarn /tmp/bootstrap.patch
 
       - name: Materialize threat-list payloads
@@ -35,13 +35,8 @@ jobs:
 
       - name: Commit source and payloads
         run: |
-          rm -f .github/workflows/bootstrap-threat-lists.yml
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          if git diff --cached --quiet; then
-            echo "Nothing to commit."
-            exit 0
-          fi
           git commit -m "ZeroWipe 4.7 (versionCode 22): threat-list integration"
           git push

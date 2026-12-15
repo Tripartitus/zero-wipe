@@ -1,0 +1,2 @@
+Apply ZeroWipe 4.8 source archive
+SHA-256: 846d438901e34211572f9b27aba717a3df0b184497aff5dfaf465d3331bd3b5e

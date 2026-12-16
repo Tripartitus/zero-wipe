@@ -141,6 +141,15 @@
             android:textSize="13sp"
             tools:text="Remove it unless you trust it." />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/fixButton"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/protection_action_fix"
+            android:visibility="gone" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -110,6 +110,14 @@
         tools:text="Protected core app. It stays." />
 
     <com.google.android.material.button.MaterialButton
+        android:id="@+id/detailControls"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="18dp"
+        android:text="@string/apps_detail_controls" />
+
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/detailSelect"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

@@ -68,11 +68,25 @@ Upstream projects whose code or design is used in ZeroWipe:
    Copyright 2013 Square, Inc.
    Licence: Apache License, Version 2.0
 
-7. Shizuku-API (vendored AIDL and BinderContainer)
+7. Shizuku-API 13.1.5 (Maven Central artifacts api and provider)
    Author: RikkaW
    Link: https://github.com/RikkaApps/Shizuku-API
+   Artifacts: dev.rikka.shizuku:api:13.1.5 and
+   dev.rikka.shizuku:provider:13.1.5 (Maven Central)
    Copyright (c) 2021 RikkaW
    Licence: MIT License (see LICENSES/MIT-Shizuku-API.txt)
+   Use in 5.0: optional shell backend beside ZeroWipe's own ADB and root
+   paths, and the registered ShizukuProvider. Earlier builds also carried
+   vendored AIDL and BinderContainer from the same project. ZeroWipe works
+   without Shizuku when it is not installed or not running.
+
+Debloat list note:
+
+ZeroWipe 5.0 uses its own small safe list in
+app/src/main/java/com/tripartitus/zerowipe/controls/DebloatSafeList.kt,
+written for this app under AGPL-3.0-or-later. No UAD-NG list data or
+preinstalled list data is bundled or copied. UAD-NG (GPL-3.0) and the
+preinstalled list (LGPL-3.0) are not part of this release.
 
 Threat list data (list data only; not app code):
 

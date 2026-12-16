@@ -9,11 +9,12 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.color.MaterialColors
 import com.tripartitus.zerowipe.apps.AppRules
+import com.tripartitus.zerowipe.controls.ControlRules
 import com.tripartitus.zerowipe.databinding.ItemFindingBinding
 import com.tripartitus.zerowipe.protection.Finding
 import com.tripartitus.zerowipe.protection.Severity
 
-enum class FindingAction { DISABLE, REMOVE, REVOKE, INFO, IGNORE }
+enum class FindingAction { DISABLE, REMOVE, REVOKE, FIX, INFO, IGNORE }
 
 class FindingAdapter(
     private val allowSelection: Boolean = false,
@@ -109,6 +110,12 @@ class FindingAdapter(
             binding.revokeButton.isVisible = finding.canRevoke
             binding.infoButton.isVisible = finding.packageName != null
             binding.ignoreButton.isVisible = true
+            val canFix = finding.packageName != null &&
+                ControlRules.fixForPermission(finding.permission) != null
+            binding.fixButton.isVisible = canFix
+            binding.fixButton.setOnClickListener {
+                onAction(finding, FindingAction.FIX)
+            }
 
             binding.disableButton.setOnClickListener {
                 onAction(finding, FindingAction.DISABLE)

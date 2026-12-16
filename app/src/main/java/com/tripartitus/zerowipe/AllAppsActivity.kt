@@ -329,6 +329,10 @@ class AllAppsActivity : AppCompatActivity() {
             sheet.dismiss()
             render()
         }
+        view.detailControls.setOnClickListener {
+            sheet.dismiss()
+            startActivity(AppControlActivity.intent(this, app.packageName, app.label))
+        }
         view.detailClose.setOnClickListener { sheet.dismiss() }
         sheet.show()
     }

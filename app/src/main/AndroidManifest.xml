@@ -55,12 +55,48 @@
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ToolboxActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".AppPickerActivity"
+            android:exported="false"
+            android:parentActivityName=".ToolboxActivity" />
+
+        <activity
+            android:name=".AppControlActivity"
+            android:exported="false"
+            android:parentActivityName=".ToolboxActivity" />
+
+        <activity
+            android:name=".DebloatActivity"
+            android:exported="false"
+            android:parentActivityName=".ToolboxActivity" />
+
+        <activity
+            android:name=".UsageActivity"
+            android:exported="false"
+            android:parentActivityName=".ToolboxActivity" />
+
+        <activity
+            android:name=".PrivateDnsActivity"
+            android:exported="false"
+            android:parentActivityName=".ToolboxActivity" />
+
+        <activity
+            android:name=".RestoreActivity"
+            android:exported="false"
+            android:parentActivityName=".ToolboxActivity" />
 
         <activity
             android:name=".AllFilesAccessActivity"
@@ -119,6 +155,15 @@
             android:authorities="com.tripartitus.zerowipe.shell"
             android:exported="true" />
 
+        <!-- Optional Shizuku backend. Shizuku sends its binder to this provider. -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
         <!-- Shares the 4.6 bootloader-test files from app storage; not exported. -->
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -159,6 +204,50 @@
             android:name=".protection.ProtectionService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name=".tiles.CleanCacheTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_clean"
+            android:label="@string/tile_clean_cache"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tiles.FreezeTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_freeze"
+            android:label="@string/tile_freeze"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tiles.FirewallTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_firewall"
+            android:label="@string/tile_firewall"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tiles.PowersTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_powers"
+            android:label="@string/tile_powers"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <!-- Optional best-effort link checks. Enabled only by the user in Accessibility settings. -->
         <service

@@ -99,6 +99,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        handleLaunchIntent(intent)
+
         if (!SweepState.isRunning) {
             lifecycleScope.launch(Dispatchers.IO) {
                 SpaceSweeper(applicationContext).removeOrphanFiles()
@@ -120,12 +122,34 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLaunchIntent(intent)
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_toolbox) {
+            startActivity(Intent(this, ToolboxActivity::class.java))
+            return true
+        }
         if (item.itemId == R.id.action_settings) {
             startActivity(Intent(this, SettingsActivity::class.java))
             return true
         }
         return super.onOptionsItemSelected(item)
+    }
+
+    private fun handleLaunchIntent(intent: Intent?) {
+        if (intent?.action != ACTION_CONFIRM_CLEAN_CACHE) return
+        intent.action = null
+        if (clearing) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.tile_clean_confirm_title)
+            .setMessage(R.string.tile_clean_confirm_msg)
+            .setPositiveButton(R.string.tile_clean) { _, _ -> onClearCachesClicked() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun refreshStorage() {
@@ -361,5 +385,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun toast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+    }
+
+    companion object {
+        const val ACTION_CONFIRM_CLEAN_CACHE =
+            "com.tripartitus.zerowipe.action.CONFIRM_CLEAN_CACHE"
     }
 }

@@ -12,18 +12,27 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.tripartitus.zerowipe.apps.AppInventory
 import com.tripartitus.zerowipe.apps.RemovalProgressDialog
 import com.tripartitus.zerowipe.apps.RemovalRules
+import com.tripartitus.zerowipe.controls.Backend
+import com.tripartitus.zerowipe.controls.BackendSession
+import com.tripartitus.zerowipe.controls.ControlEngine
+import com.tripartitus.zerowipe.controls.ControlRules
+import com.tripartitus.zerowipe.controls.FixAction
+import com.tripartitus.zerowipe.controls.OpMode
 import com.tripartitus.zerowipe.databinding.ActivityScanReportBinding
 import com.tripartitus.zerowipe.protection.ActionResult
 import com.tripartitus.zerowipe.protection.Finding
 import com.tripartitus.zerowipe.protection.ProtectionActions
 import com.tripartitus.zerowipe.protection.ProtectionDatabase
 import com.tripartitus.zerowipe.protection.ScanReport
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ScanReportActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityScanReportBinding
     private lateinit var db: ProtectionDatabase
+    private lateinit var backend: Backend
     private val selectedPackages = LinkedHashSet<String>()
     private val adapter = FindingAdapter(
         allowSelection = true,
@@ -40,6 +49,7 @@ class ScanReportActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         applySystemBarPadding(binding.root)
         db = ProtectionDatabase.get(this)
+        backend = Backend(this)
 
         binding.reportList.layoutManager = LinearLayoutManager(this)
         binding.reportList.adapter = adapter
@@ -160,6 +170,15 @@ class ScanReportActivity : AppCompatActivity() {
                     confirmRevoke(finding)
                 }
             }
+            FindingAction.FIX -> {
+                if (finding.packageName == null ||
+                    ControlRules.fixForPermission(finding.permission) == null
+                ) {
+                    toast(getString(R.string.protection_action_unavailable))
+                } else {
+                    confirmFix(finding)
+                }
+            }
             FindingAction.INFO -> {
                 val packageName = finding.packageName
                 if (packageName == null) {
@@ -224,6 +243,102 @@ class ScanReportActivity : AppCompatActivity() {
                 runAction(finding) {
                     ProtectionActions.revoke(this, packageName, permission)
                 }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmFix(finding: Finding) {
+        val packageName = finding.packageName ?: return
+        val permission = finding.permission ?: return
+        val fix = ControlRules.fixForPermission(permission) ?: return
+        val detail = when (fix.kind) {
+            FixAction.Kind.REVOKE_PERMISSION ->
+                getString(R.string.protection_fix_revoke, permission)
+            FixAction.Kind.BLOCK_OP ->
+                getString(R.string.protection_fix_block, fix.value)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.protection_fix_title)
+            .setMessage(
+                getString(
+                    R.string.protection_fix_message,
+                    finding.appLabel + ": " + finding.title + "\n" + detail,
+                )
+            )
+            .setPositiveButton(R.string.protection_action_fix) { _, _ ->
+                runFix(finding, packageName)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun runFix(finding: Finding, packageName: String) {
+        lifecycleScope.launch {
+            val session = withContext(Dispatchers.IO) { backend.detectSession() }
+            if (session.path == null) {
+                showFixBackendMissing()
+                return@launch
+            }
+            val result = withContext(Dispatchers.IO) {
+                ControlEngine.fixPermission(session, packageName, finding.permission)
+            }
+            if (!result.ok) {
+                MaterialAlertDialogBuilder(this@ScanReportActivity)
+                    .setTitle(R.string.debloat_action_failed)
+                    .setMessage(result.message)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show()
+                return@launch
+            }
+            adapter.remove(finding)
+            finding.packageName?.let { pkg ->
+                if (selectedPackages.remove(pkg)) {
+                    adapter.setSelected(selectedPackages)
+                    updateBulkBar()
+                }
+            }
+            MaterialAlertDialogBuilder(this@ScanReportActivity)
+                .setTitle(R.string.protection_fix_done_title)
+                .setMessage(
+                    getString(R.string.protection_fix_done_msg, finding.title + " " + result.message)
+                )
+                .setPositiveButton(R.string.protection_fix_undo) { _, _ ->
+                    undoFix(finding, session)
+                }
+                .setNegativeButton(R.string.apps_detail_close, null)
+                .show()
+        }
+    }
+
+    private fun undoFix(finding: Finding, session: BackendSession) {
+        val packageName = finding.packageName ?: return
+        val fix = ControlRules.fixForPermission(finding.permission) ?: return
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                when (fix.kind) {
+                    FixAction.Kind.REVOKE_PERMISSION ->
+                        ControlEngine.setPermission(session, packageName, fix.value, grant = true)
+                    FixAction.Kind.BLOCK_OP ->
+                        ControlEngine.setOp(
+                            session, packageName, finding.appLabel, fix.value,
+                            OpMode.ALLOW, null,
+                        )
+                }
+            }
+            toast(
+                if (result.ok) getString(R.string.protection_fix_undo_done)
+                else result.message
+            )
+        }
+    }
+
+    private fun showFixBackendMissing() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.control_backend_missing_title)
+            .setMessage(R.string.control_backend_missing_msg)
+            .setPositiveButton(R.string.debloat_tools) { _, _ ->
+                startActivity(Intent(this, ToolboxActivity::class.java))
             }
             .setNegativeButton(R.string.cancel, null)
             .show()

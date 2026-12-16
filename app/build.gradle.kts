@@ -13,8 +13,8 @@ android {
         applicationId = "com.tripartitus.zerowipe"
         minSdk = 26
         targetSdk = 35
-        versionCode = 24
-        versionName = "4.9"
+        versionCode = 25
+        versionName = "5.0"
     }
 
     // Debug builds use AGP's local debug signing key by default. For a private
@@ -95,6 +95,10 @@ dependencies {
     implementation("com.flyfishxu:kadb:2.1.4")
     implementation("com.flyfishxu:kadb-mdns:2.1.4")
     implementation("com.squareup.okio:okio:3.18.2")
+
+    // Optional Shizuku backend. MIT. The notices are in assets and NOTICE.
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")

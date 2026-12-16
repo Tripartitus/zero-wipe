@@ -33,7 +33,8 @@ It does not flash partitions and has no reboot code.
      images and the log to another app; it does not copy them to Downloads.
      Step 2 does not ask for root and never writes `lk_a` or `lk_b`. There is
      no website or upload step.
-  3. **Write the patched bootloader.** This step stays hard-locked in 4.9:
+  3. **Write the patched bootloader.** This step stays hard-locked in 5.0
+     (unchanged from 4.9):
      `BootloaderTest46.WRITE_ENABLED` is `false`, the Write and Restore
      buttons are disabled with the lock note, and no write or restore path is
      enabled. The app does not flash partitions and has no reboot code.
@@ -51,6 +52,53 @@ It does not flash partitions and has no reboot code.
   normal system signature. With root, the note says root lets ZeroWipe do these
   grants and system operations and lists the limits that still need a normal
   system signature: a true system app and installing apps silently.
+- **Tools (v5.0, versionCode 25)** in the main menu and in Settings.
+  Every changing action asks for confirmation, reads the state back from
+  Android where possible, and keeps an undo path. The 4.9 root path, own ADB
+  connection and optional Shizuku are one shell choice: **root first, then
+  ADB, then Shizuku**. Shizuku is never required; without it the app works as
+  before. There is no account and no paid dependency.
+  - **App Ops and permissions:** per-app screen for 28 allowlisted app ops
+    (background, clipboard, camera, microphone, sensors, location, contacts,
+    messages and more) and 21 runtime permissions, with confirm, readback,
+    **Reset all listed app ops to default**, and a **Fix permission** action on
+    scanner permission findings. Nothing outside the allowlist is sent to the
+    shell.
+  - **Storage and data:** per-app APK, data and cache size with
+    `StorageStatsManager`, and Wi-Fi and mobile data with
+    `NetworkStatsManager`, sortable by size and data. Needs Usage access only;
+    no ADB after that grant.
+  - **Reversible debloater:** system apps with descriptions and safety levels
+    from ZeroWipe's own small list (no UAD data bundled). Low risk apps can be
+    removed for the current user (`pm uninstall --user 0`) or disabled; careful
+    and unknown apps can only be disabled; core apps are blocked. Removed apps
+    restore with `cmd package install-existing --user 0`. Android 17 refusals
+    show a clear message and offer Disable instead.
+  - **App freezer and background control:** suspend (`pm suspend --user 0`),
+    disable (`pm disable-user --user 0`) and background blocking through app
+    ops. Launcher, keyboards, dialer, System UI, communications apps and
+    ZeroWipe's protection set are never offered for freezing. Restore is
+    always available.
+  - **Per-app internet block without a VPN:** Android's per-app firewall via
+    `cmd connectivity` chain 3 where the phone supports it. The screen says
+    the rules clear on reboot and shows a clear unsupported message where the
+    phone refuses.
+  - **Private DNS presets:** read and set Private DNS through shell or
+    `WRITE_SECURE_SETTINGS`: AdGuard DNS, NextDNS (with optional
+    configuration ID), Cloudflare, and Automatic reset, plus a custom
+    hostname. The screen warns that it does not block every ad and can affect
+    captive portals and VPNs.
+  - **APK and split-APK backup:** copies the base APK and split APKs from
+    `pm path` into ZeroWipe's own folder
+    `Android/data/com.tripartitus.zerowipe/files/Backups/<package>/`, never
+    the phone's Downloads folder. Falls back to a guarded shell copy for apps
+    that need ADB or root.
+  - **Quick Settings tiles:** clean cache (opens the normal confirm dialog),
+    freeze (opens the freezer picker), firewall (opens the firewall picker)
+    and Powers (opens Powers without ADB), all via `TileService`.
+  - **Undo changes** in Tools lists every recorded change (suspended,
+    disabled, background blocked, internet blocked, removed system app) and
+    restores one app or all apps.
 - **System protection** (v4.7) scans installed apps and APK files for risky
   permissions, signatures, trackers, and every URL, link, and domain found in
   them. It checks those links against three lists: bundled **CERT Polska** and
@@ -160,7 +208,8 @@ Support the work: <https://buymeacoffee.com/cabelotus>
 
 ZeroWipe uses or ports code and designs from lk-unlock (AGPL-3.0), liblk
 (GPL-3.0-or-later), lkpatcher (GPL-3.0-or-later), GhostLock / sesame-root
-(Apache-2.0), Kadb (Apache-2.0), Okio (Apache-2.0) and Shizuku-API (MIT).
+(Apache-2.0), Kadb (Apache-2.0), Okio (Apache-2.0) and Shizuku-API
+(dev.rikka.shizuku:api:13.1.5 and provider:13.1.5 from Maven Central, MIT).
 Threat-list data: CERT Polska Warning List (neutral credit, no endorsement),
 Scam Blocklist (MIT) and Phishing.Database (MIT, optional).
 Full details are in [NOTICE](NOTICE).

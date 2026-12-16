@@ -65,6 +65,9 @@ class SettingsActivity : AppCompatActivity() {
         binding.licencesButton.setOnClickListener {
             LicencesDialog.show(this)
         }
+        binding.toolboxButton.setOnClickListener {
+            startActivity(Intent(this, ToolboxActivity::class.java))
+        }
 
         val seek = binding.passesSeek
         seek.max = SettingsStore.MAX_PASSES - SettingsStore.MIN_PASSES

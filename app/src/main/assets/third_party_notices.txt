@@ -45,10 +45,17 @@ https://github.com/square/okio
 Copyright 2013 Square, Inc.
 Licensed under the Apache License, Version 2.0.
 
-Shizuku-API (vendored AIDL and BinderContainer)
+Shizuku-API 13.1.5 (Maven Central: dev.rikka.shizuku:api:13.1.5 and
+dev.rikka.shizuku:provider:13.1.5; earlier builds also vendored AIDL and
+BinderContainer from the same project)
 https://github.com/RikkaApps/Shizuku-API
 Copyright (c) 2021 RikkaW
 Licensed under the MIT License.
+ZeroWipe 5.0 uses Shizuku only as an optional shell backend beside its own
+ADB and root paths. The app works without Shizuku when it is not installed.
+
+Debloat list: ZeroWipe 5.0 uses its own small safe list written for this app
+under AGPL-3.0-or-later. No UAD-NG or preinstalled list data is bundled.
 
 MIT License
 

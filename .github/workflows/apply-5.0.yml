@@ -1,0 +1,29 @@
+name: Apply 5.0 source
+
+on:
+  push:
+    paths:
+      - '.github/release/5.0.trigger'
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply source snapshot
+        run: |
+          curl -fsSL -A 'Mozilla/5.0' 'https://tmpfiles.org/dl/1797384031.2ac5c8590594ec2c/w0AtrApERdbl/zw50-src.tar.gz' -o /tmp/zw50-src.tar.gz
+          echo '0f7a00c8786b6a84cc347c69bdf4246a1c16689d8ee042ae00e5eb7409ad88ef  /tmp/zw50-src.tar.gz' | sha256sum -c -
+          tar -xzf /tmp/zw50-src.tar.gz -C .
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git status --short
+          if git diff --cached --quiet; then echo 'Nothing to commit'; exit 0; fi
+          git commit -m 'ZeroWipe 5.0 (versionCode 25): toolbox, debloater, freezer, Shizuku and tiles'
+          git push origin HEAD:main

@@ -33,12 +33,24 @@ It does not flash partitions and has no reboot code.
      images and the log to another app; it does not copy them to Downloads.
      Step 2 does not ask for root and never writes `lk_a` or `lk_b`. There is
      no website or upload step.
-  3. **Write the patched bootloader.** This step stays hard-locked in 4.8:
+  3. **Write the patched bootloader.** This step stays hard-locked in 4.9:
      `BootloaderTest46.WRITE_ENABLED` is `false`, the Write and Restore
      buttons are disabled with the lock note, and no write or restore path is
      enabled. The app does not flash partitions and has no reboot code.
 - The app only contains the public key needed for the override. It does not
   contain a private key, a ready-made patched image or a backup.
+- **Powers without ADB** (v4.9): **Settings → Powers without ADB** reads the
+  same root state as the Root and Bootloader screens, then asks `su -c id`
+  for proof. With active root (for example a GhostLock session) it enables
+  **Grant now (root)** with no ADB connection and runs the six fixed `pm grant`
+  commands and the three fixed `appops set` system operations through the
+  guarded root shell. Every row shows its path (root shell or ADB shell), and
+  **Check again** reads the real state back from Android and never assumes
+  success. With no active root, the screen keeps the ADB-only path and the
+  plain note that a true system app still needs more than temporary root and a
+  normal system signature. With root, the note says root lets ZeroWipe do these
+  grants and system operations and lists the limits that still need a normal
+  system signature: a true system app and installing apps silently.
 - **System protection** (v4.7) scans installed apps and APK files for risky
   permissions, signatures, trackers, and every URL, link, and domain found in
   them. It checks those links against three lists: bundled **CERT Polska** and

@@ -375,22 +375,36 @@ The scan only reads. It never deletes files and never runs pm clear.</string>
 
     <!-- Shell for other apps (phase 0, beta) -->
     <string name="settings_powers_title">Powers without ADB</string>
-    <string name="settings_powers_help">Beta. With ADB connected, ZeroWipe can grant a fixed set of developer powers to itself.</string>
+    <string name="settings_powers_help">Beta. ZeroWipe can grant a fixed set of developer powers to itself through an active root session or a connected ADB connection.</string>
     <string name="settings_powers_open">Open powers</string>
     <string name="powers_title">Powers without ADB</string>
     <string name="powers_intro">ZeroWipe can grant these powers to itself while ADB is connected. It grants nothing until you tap Grant now.</string>
+    <string name="powers_intro_root">ZeroWipe can grant these powers to itself through the active root shell. No ADB connection is needed. It grants nothing until you tap Grant now.</string>
     <string name="powers_stay">These powers stay after you disconnect ADB. They are removed when you uninstall ZeroWipe.</string>
+    <string name="powers_stay_root">These powers stay after the temporary root session ends or you disconnect ADB. They are removed when you uninstall ZeroWipe.</string>
     <string name="powers_limits">They do not give access to other apps\' private folders, they cannot turn apps off, and they cannot install apps without a tap.</string>
-    <string name="powers_root_note">A true system app needs root. ZeroWipe cannot do this safely.</string>
+    <string name="powers_detecting_root">Checking root state…</string>
+    <string name="powers_root_active">Root is active (uid=0 through su). ZeroWipe uses the root shell; no ADB is needed.</string>
+    <string name="powers_root_inactive">Root is not active. ZeroWipe uses ADB only.</string>
+    <string name="powers_root_note_active">Root lets ZeroWipe do these grants and the three system operations (app ops) through the root shell with no ADB. Still needs a normal system signature: a true system app, and installing apps silently.</string>
+    <string name="powers_root_note_no_root">Root is not active, so ZeroWipe can only grant these powers through ADB. A true system app still needs more than temporary root and a normal system signature.</string>
+    <string name="powers_root_note_checking">ZeroWipe checks for an active root session first, then ADB.</string>
     <string name="powers_grant">Grant now (needs ADB)</string>
+    <string name="powers_grant_root">Grant now (root)</string>
     <string name="powers_check">Check again</string>
+    <string name="powers_path_root">Path: root shell</string>
+    <string name="powers_path_adb">Path: ADB shell</string>
+    <string name="powers_path_checking">Path: checking…</string>
     <string name="powers_state_granted">Granted</string>
     <string name="powers_state_not_granted">Not granted: %1$s</string>
     <string name="powers_state_failed">Failed: %1$s</string>
     <string name="powers_not_checked">Not checked yet.</string>
-    <string name="powers_checking">Checking the real state…</string>
-    <string name="powers_granting">Running one fixed command for each power…</string>
+    <string name="powers_checking">Checking the real state through ADB…</string>
+    <string name="powers_checking_root">Checking the real state through the root shell…</string>
+    <string name="powers_granting">Running one fixed command for each power through ADB…</string>
+    <string name="powers_granting_root">Running one fixed command for each power through the root shell…</string>
     <string name="powers_done">Done. The rows show what Android reports now.</string>
+    <string name="powers_done_root">Done. The rows show what Android reports now through the root shell.</string>
     <string name="powers_log_title">Commands this screen ran</string>
     <string name="powers_log_empty">No command has run yet.</string>
 

@@ -61,6 +61,65 @@ class RootRunSafetyTest {
     }
 
     @Test
+    fun thePowersCommandsAreAllowedOnlyForZeroWipe() {
+        val grants = listOf(
+            "pm grant com.tripartitus.zerowipe android.permission.WRITE_SECURE_SETTINGS",
+            "pm grant com.tripartitus.zerowipe android.permission.READ_LOGS",
+            "pm grant com.tripartitus.zerowipe android.permission.DUMP",
+            "pm grant com.tripartitus.zerowipe android.permission.PACKAGE_USAGE_STATS",
+            "pm grant com.tripartitus.zerowipe android.permission.BATTERY_STATS",
+            "pm grant com.tripartitus.zerowipe android.permission.CHANGE_CONFIGURATION",
+            "appops set com.tripartitus.zerowipe GET_USAGE_STATS allow",
+            "appops set com.tripartitus.zerowipe MANAGE_EXTERNAL_STORAGE allow",
+            "appops set com.tripartitus.zerowipe WRITE_SETTINGS allow",
+        )
+        for (command in grants) {
+            val result = allowed(command)
+            assertEquals(command, RootUse.POWER_GRANT, result.use)
+            assertEquals(command, RootCommandGuard.OWN_PACKAGE, result.packageName)
+        }
+        val checks = listOf(
+            "pm check-permission android.permission.WRITE_SECURE_SETTINGS com.tripartitus.zerowipe",
+            "pm check-permission android.permission.READ_LOGS com.tripartitus.zerowipe",
+            "pm check-permission android.permission.DUMP com.tripartitus.zerowipe",
+            "pm check-permission android.permission.PACKAGE_USAGE_STATS com.tripartitus.zerowipe",
+            "pm check-permission android.permission.BATTERY_STATS com.tripartitus.zerowipe",
+            "pm check-permission android.permission.CHANGE_CONFIGURATION com.tripartitus.zerowipe",
+            "appops get com.tripartitus.zerowipe GET_USAGE_STATS",
+            "appops get com.tripartitus.zerowipe MANAGE_EXTERNAL_STORAGE",
+            "appops get com.tripartitus.zerowipe WRITE_SETTINGS",
+        )
+        for (command in checks) {
+            val result = allowed(command)
+            assertEquals(command, RootUse.POWER_CHECK, result.use)
+            assertEquals(command, RootCommandGuard.OWN_PACKAGE, result.packageName)
+        }
+    }
+
+    @Test
+    fun thePowersGuardRefusesOtherPackagesAndUnknownCommands() {
+        val commands = listOf(
+            "pm grant com.example.app android.permission.READ_LOGS",
+            "pm grant com.tripartitus.zerowipe android.permission.INSTALL_PACKAGES",
+            "pm check-permission android.permission.READ_LOGS com.example.app",
+            "pm grant com.tripartitus.zerowipe android.permission.READ_LOGS extra",
+            "pm grant com.tripartitus.zerowipe android.permission.READ_LOGS; reboot",
+            "appops set com.example.app GET_USAGE_STATS allow",
+            "appops set com.tripartitus.zerowipe GET_USAGE_STATS deny",
+            "appops set com.tripartitus.zerowipe GET_USAGE_STATS allow extra",
+            "appops set com.tripartitus.zerowipe INSTALL_PACKAGES allow",
+            "appops get com.example.app GET_USAGE_STATS",
+            "appops get com.tripartitus.zerowipe GET_USAGE_STATS extra",
+            "pm install /data/local/tmp/x.apk",
+            "pm clear com.tripartitus.zerowipe",
+            "pm uninstall com.tripartitus.zerowipe",
+        )
+        for (command in commands) {
+            assertTrue(command, RootCommandGuard.check(command) is GuardResult.Refused)
+        }
+    }
+
+    @Test
     fun aReadReportsThePackageItTouches() {
         assertEquals(
             "com.example.app",

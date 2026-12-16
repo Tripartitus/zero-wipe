@@ -3,7 +3,7 @@ package com.tripartitus.zerowipe.root
 import java.util.Locale
 
 /** The only uses the root shell is allowed to serve. */
-enum class RootUse { DATA_SIZE, CACHE_DELETE, SETTINGS_READ, PROOF }
+enum class RootUse { DATA_SIZE, CACHE_DELETE, SETTINGS_READ, PROOF, POWER_GRANT, POWER_CHECK }
 
 sealed class GuardResult {
     data class Allowed(
@@ -29,6 +29,21 @@ object RootCommandGuard {
     private val PACKAGE = Regex("^$PACKAGE_PATTERN$")
     private val KEY = Regex("^[a-z0-9_.]{1,60}$")
     private val NAMESPACES = setOf("secure", "global", "system")
+
+    /** The fixed powers from the Powers without ADB screen. */
+    private val POWER_PERMISSIONS = setOf(
+        "android.permission.WRITE_SECURE_SETTINGS",
+        "android.permission.READ_LOGS",
+        "android.permission.DUMP",
+        "android.permission.PACKAGE_USAGE_STATS",
+        "android.permission.BATTERY_STATS",
+        "android.permission.CHANGE_CONFIGURATION",
+    )
+    private val POWER_OPS = setOf(
+        "GET_USAGE_STATS",
+        "MANAGE_EXTERNAL_STORAGE",
+        "WRITE_SETTINGS",
+    )
 
     /** A command with any of these words is refused before the shape check. */
     private val DENY_WORDS = listOf(
@@ -71,6 +86,8 @@ object RootCommandGuard {
             "du" -> du(tokens, command)
             "rm" -> rm(tokens, command)
             "settings" -> settings(tokens, command)
+            "pm" -> powersPm(tokens, command)
+            "appops" -> powersAppOps(tokens, command)
             else -> refused("This command is not one of the three allowed uses.")
         }
     }
@@ -99,6 +116,43 @@ object RootCommandGuard {
             return refused("Only a cache folder can be deleted.")
         }
         return GuardResult.Allowed(command, RootUse.CACHE_DELETE, packageName)
+    }
+
+    private fun powersPm(tokens: List<String>, command: String): GuardResult {
+        if (tokens.size == 4 &&
+            tokens[1] == "grant" &&
+            tokens[2] == OWN_PACKAGE &&
+            tokens[3] in POWER_PERMISSIONS
+        ) {
+            return GuardResult.Allowed(command, RootUse.POWER_GRANT, OWN_PACKAGE)
+        }
+        if (tokens.size == 4 &&
+            tokens[1] == "check-permission" &&
+            tokens[2] in POWER_PERMISSIONS &&
+            tokens[3] == OWN_PACKAGE
+        ) {
+            return GuardResult.Allowed(command, RootUse.POWER_CHECK, OWN_PACKAGE)
+        }
+        return refused("Only the fixed ZeroWipe powers are allowed.")
+    }
+
+    private fun powersAppOps(tokens: List<String>, command: String): GuardResult {
+        if (tokens.size == 5 &&
+            tokens[1] == "set" &&
+            tokens[2] == OWN_PACKAGE &&
+            tokens[3] in POWER_OPS &&
+            tokens[4] == "allow"
+        ) {
+            return GuardResult.Allowed(command, RootUse.POWER_GRANT, OWN_PACKAGE)
+        }
+        if (tokens.size == 4 &&
+            tokens[1] == "get" &&
+            tokens[2] == OWN_PACKAGE &&
+            tokens[3] in POWER_OPS
+        ) {
+            return GuardResult.Allowed(command, RootUse.POWER_CHECK, OWN_PACKAGE)
+        }
+        return refused("Only the fixed ZeroWipe app ops are allowed.")
     }
 
     private fun settings(tokens: List<String>, command: String): GuardResult {

@@ -1,5 +1,9 @@
 package com.tripartitus.zerowipe.powers
 
+import com.tripartitus.zerowipe.root.RootAnswer
+import com.tripartitus.zerowipe.root.RootProfile
+import com.tripartitus.zerowipe.root.RootRequest
+import com.tripartitus.zerowipe.root.RootStatus
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -211,6 +215,151 @@ class SelfGrantTest {
         assertTrue(results.all { it.second.state == PowerState.FAILED })
         assertTrue(results.first().second.message.contains("ADB is not connected"))
         assertEquals(9, session.entries.size)
+    }
+
+    private val profile = RootProfile(
+        id = "duchamp",
+        name = "POCO X6 Pro 5G",
+        codename = "duchamp",
+        model = "2311DRK48G",
+        kernel = "6.1.138-android14-11-g6ab8c9a86a33-ab14396278",
+        patch = "",
+    )
+
+    @Test
+    fun aProfileMatchAloneDoesNotOpenTheRootPath() {
+        var asked = false
+        val detector = PowersAccessDetector(
+            refresh = { RootStatus.Matched(profile) },
+            askRoot = {
+                asked = true
+                RootAnswer.DENIED
+            },
+        )
+        val access = detector.detect()
+        assertTrue("the detector must ask su for proof", asked)
+        assertEquals(PowersPath.ADB, access.path)
+        assertFalse(access.rootActive)
+        assertEquals(RootAnswer.DENIED, access.rootAnswer)
+    }
+
+    @Test
+    fun uidZeroOpensTheRootPathForMatchedAndRootedPhones() {
+        for (status in listOf(
+            RootStatus.Matched(profile),
+            RootStatus.Rooted(com.tripartitus.zerowipe.root.RootAccess.BINARY),
+        )) {
+            val access = PowersAccessDetector(
+                refresh = { status },
+                askRoot = { RootAnswer.GRANTED },
+            ).detect()
+            assertEquals(PowersPath.ROOT, access.path)
+            assertTrue(access.rootActive)
+            assertEquals(RootAnswer.GRANTED, access.rootAnswer)
+        }
+    }
+
+    @Test
+    fun noRootOrAFailedProbeFallsBackToAdb() {
+        val status = RootStatus.Matched(profile)
+        for (answer in listOf(RootAnswer.DENIED, RootAnswer.FAILED)) {
+            val access = PowersAccessDetector(
+                refresh = { status },
+                askRoot = { answer },
+            ).detect()
+            assertEquals(PowersPath.ADB, access.path)
+            assertFalse(access.rootActive)
+        }
+        val failed = PowersAccessDetector(
+            refresh = { status },
+            askRoot = { throw IllegalStateException("su not found") },
+        ).detect()
+        assertEquals(PowersPath.ADB, failed.path)
+        assertEquals(RootAnswer.FAILED, failed.rootAnswer)
+    }
+
+    @Test
+    fun anUnsupportedPhoneNeverAsksForRootAndStaysOnAdb() {
+        var asked = false
+        val access = PowersAccessDetector(
+            refresh = { RootStatus.Unsupported("no profile") },
+            askRoot = {
+                asked = true
+                RootAnswer.GRANTED
+            },
+        ).detect()
+        assertFalse(asked)
+        assertEquals(PowersPath.ADB, access.path)
+        assertFalse(access.rootActive)
+        assertEquals(null, access.rootAnswer)
+    }
+
+    @Test
+    fun theRootProbeNeedsUidZeroAndASuccessfulExit() {
+        assertEquals(RootAnswer.GRANTED, RootRequest.read(0, "uid=0(root) gid=0(root)"))
+        assertEquals(RootAnswer.DENIED, RootRequest.read(1, "permission denied"))
+        assertEquals(RootAnswer.DENIED, RootRequest.read(1, "uid=0(root)"))
+        assertEquals(RootAnswer.FAILED, RootRequest.read(0, "uid=2000(shell)"))
+        assertEquals(RootAnswer.FAILED, RootRequest.read(0, ""))
+    }
+
+    @Test
+    fun allGrantsAndTheThreeSystemOperationsUseTheRootPath() = runBlocking {
+        val fake = FakeShell { command ->
+            when {
+                command.startsWith("pm grant") -> ""
+                command.startsWith("appops set") -> ""
+                command.startsWith("pm check-permission") -> "granted"
+                else -> "${command.substringAfterLast(' ')}: allow"
+            }
+        }
+        val session = SelfGrantSession(PowersPath.ROOT) { fake.run(it) }
+        val results = session.grantAll()
+        assertEquals(18, fake.commands.size)
+        assertTrue(results.all { it.second.state == PowerState.GRANTED })
+        assertTrue(session.entries.all { it.path == PowersPath.ROOT })
+
+        val opPowers = SelfGrant.POWERS.filter { it.kind == PowerKind.APP_OP }
+        assertEquals(3, opPowers.size)
+        for (power in opPowers) {
+            assertTrue(
+                "missing root grant for ${power.name}",
+                fake.commands.contains(SelfGrant.grantCommand(power)),
+            )
+            assertTrue(
+                "missing root readback for ${power.name}",
+                fake.commands.contains(SelfGrant.checkCommand(power)),
+            )
+        }
+        for (power in SelfGrant.POWERS) {
+            assertEquals(
+                "exactly one root grant for ${power.id}",
+                1,
+                fake.commands.count { it == SelfGrant.grantCommand(power) },
+            )
+        }
+    }
+
+    @Test
+    fun aRootCheckUsesTheRootPathForAllNinePowers() = runBlocking {
+        val fake = FakeShell { command ->
+            if (command.startsWith("pm check-permission")) "granted"
+            else "${command.substringAfterLast(' ')}: allow"
+        }
+        val session = SelfGrantSession(PowersPath.ROOT) { fake.run(it) }
+        val results = session.checkAll()
+        assertEquals(9, fake.commands.size)
+        assertEquals(SelfGrant.POWERS.map { SelfGrant.checkCommand(it) }, fake.commands)
+        assertTrue(results.all { it.second.state == PowerState.GRANTED })
+        assertTrue(session.entries.all { it.path == PowersPath.ROOT })
+    }
+
+    @Test
+    fun aRootMissingAnswerDoesNotTellTheUserToConnectAdb() {
+        val result = SelfGrant.readState(power("read_logs"), "", PowersPath.ROOT)
+        assertEquals(PowerState.FAILED, result.state)
+        assertTrue(result.message.contains("root shell"))
+        assertFalse(result.message.contains("Connect ADB"))
     }
 
     @Test

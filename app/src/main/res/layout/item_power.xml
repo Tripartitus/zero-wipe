@@ -36,6 +36,16 @@
         tools:text="Granted" />
 
     <TextView
+        android:id="@+id/powerPath"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        tools:text="Path: root shell" />
+
+    <TextView
         android:id="@+id/powerCommand"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

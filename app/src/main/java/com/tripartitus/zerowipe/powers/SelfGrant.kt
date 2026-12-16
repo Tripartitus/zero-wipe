@@ -1,5 +1,8 @@
 package com.tripartitus.zerowipe.powers
 
+import com.tripartitus.zerowipe.root.RootAnswer
+import com.tripartitus.zerowipe.root.RootStatus
+
 /**
  * The fixed set of powers ZeroWipe can grant to its own package while ADB is
  * connected. It holds no Android type, so the tests run without a phone.
@@ -7,6 +10,40 @@ package com.tripartitus.zerowipe.powers
 enum class PowerKind { PERMISSION, APP_OP }
 
 enum class PowerState { GRANTED, NOT_GRANTED, FAILED }
+
+/** Which shell runs the fixed powers commands. */
+enum class PowersPath { ROOT, ADB }
+
+data class PowersAccess(
+    val path: PowersPath,
+    val rootStatus: RootStatus,
+    val rootAnswer: RootAnswer?,
+) {
+    val rootActive: Boolean get() = path == PowersPath.ROOT
+}
+
+/**
+ * Uses the same RootEngine state as the Root and Bootloader screens, then asks
+ * `su -c id` for proof. Only uid=0 opens the root path; a profile match alone
+ * is never treated as active root.
+ */
+class PowersAccessDetector(
+    private val refresh: () -> RootStatus,
+    private val askRoot: () -> RootAnswer,
+) {
+    fun detect(): PowersAccess {
+        val status = runCatching { refresh() }.getOrElse {
+            RootStatus.Unsupported("Root state could not be read.")
+        }
+        val answer = when (status) {
+            is RootStatus.Matched, is RootStatus.Rooted ->
+                runCatching { askRoot() }.getOrDefault(RootAnswer.FAILED)
+            is RootStatus.Unsupported -> null
+        }
+        val path = if (answer == RootAnswer.GRANTED) PowersPath.ROOT else PowersPath.ADB
+        return PowersAccess(path, status, answer)
+    }
+}
 
 data class Power(
     val id: String,
@@ -110,13 +147,19 @@ object SelfGrant {
     }
 
     /** The real state from the read-back command. Never assumes success. */
-    fun readState(power: Power, output: String): PowerResult {
+    fun readState(
+        power: Power,
+        output: String,
+        path: PowersPath = PowersPath.ADB,
+    ): PowerResult {
         val text = output.trim()
         if (text.isEmpty()) {
-            return PowerResult(
-                PowerState.FAILED,
-                "Android gave no answer. Connect ADB and tap Check again.",
-            )
+            val message = if (path == PowersPath.ROOT) {
+                "Android gave no answer through the root shell. Tap Check again."
+            } else {
+                "Android gave no answer. Connect ADB and tap Check again."
+            }
+            return PowerResult(PowerState.FAILED, message)
         }
         return when (power.kind) {
             PowerKind.PERMISSION -> readPermissionState(text)
@@ -208,15 +251,22 @@ object SelfGrant {
  * it is made; a caller must ask for a check or a grant. Every command and its
  * answer is kept in [entries].
  */
-class SelfGrantSession(private val shell: suspend (String) -> String) {
+class SelfGrantSession(
+    val path: PowersPath = PowersPath.ADB,
+    private val shell: suspend (String) -> String,
+) {
 
-    data class Entry(val command: String, val output: String)
+    data class Entry(
+        val command: String,
+        val output: String,
+        val path: PowersPath = PowersPath.ADB,
+    )
 
     val entries = mutableListOf<Entry>()
 
     suspend fun check(power: Power): PowerResult {
         val output = run(SelfGrant.checkCommand(power))
-        return SelfGrant.readState(power, output)
+        return SelfGrant.readState(power, output, path)
     }
 
     suspend fun grant(power: Power): PowerResult {
@@ -240,7 +290,7 @@ class SelfGrantSession(private val shell: suspend (String) -> String) {
         } catch (e: Exception) {
             "Error: ${e.message ?: e.javaClass.simpleName}"
         }
-        entries.add(Entry(command, output.trim()))
+        entries.add(Entry(command, output.trim(), path))
         return output
     }
 }

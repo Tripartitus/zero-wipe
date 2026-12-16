@@ -29,8 +29,21 @@
             android:paddingBottom="24dp">
 
             <TextView
+                android:id="@+id/powersRootStatus"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:lineSpacingExtra="2dp"
+                android:text="@string/powers_detecting_root"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/powersIntro"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
                 android:lineSpacingExtra="2dp"
                 android:text="@string/powers_intro"
                 android:textColor="?attr/colorOnSurfaceVariant"
@@ -66,12 +79,13 @@
                 android:textSize="13sp" />
 
             <TextView
+                android:id="@+id/powersRootNote"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
                 android:lineSpacingExtra="2dp"
-                android:text="@string/powers_root_note"
-                android:textColor="?attr/colorError"
+                android:text="@string/powers_root_note_checking"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
